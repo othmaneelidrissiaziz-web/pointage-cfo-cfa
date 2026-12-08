@@ -161,6 +161,7 @@ textarea{width:100%;min-height:64px;resize:vertical}
 .meta{font-size:12px;color:var(--muted);margin-top:6px}
 .mes{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin:6px 0 10px;padding:8px 10px;background:var(--sunk);border-radius:8px}
 .mes input{width:20px;height:20px}
+.mes.na{color:var(--muted);font-weight:400}
 .hist{font-size:12px;color:var(--muted);margin:6px 0 0;padding:0;list-style:none}
 .hist li{padding:3px 0;border-bottom:1px dashed var(--line)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -475,7 +476,8 @@ function sysRow(k) {
    <div class="opts" role="group" aria-label="${esc(SYS[k])}">${VALS.map(x => `<button data-k="${k}" data-x="${x}" class="${x === "NA" ? "na" : ""}" aria-pressed="${x === v}" ${canWrite ? "" : "disabled"}>${x === "NA" ? "N/A" : Math.round(x * 100)}</button>`).join("")}</div></div>`;
 }
 function mesRow(k) {
-  if (k < NC || cur.v[k] === "NA") return "";
+  if (k < NC) return "";
+  if (cur.v[k] === "NA") return `<label class="mes na"><input type="checkbox" disabled ${cur.mes[k] ? "checked" : ""}> Mise en service (MES) · système non concerné (N/A)</label>`;
   return `<label class="mes"><input type="checkbox" data-mes="${k}" ${cur.mes[k] ? "checked" : ""} ${canWrite ? "" : "disabled"}> Mise en service (MES)</label>`;
 }
 function renderSheet() {
