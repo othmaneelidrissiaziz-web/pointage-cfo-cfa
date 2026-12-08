@@ -4,7 +4,12 @@
 <meta name="theme-color" content="#1D63B3">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <script>window.__fbReady = new Promise(r => { window.__fbResolve = r; });
-if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
+if ("serviceWorker" in navigator) {
+  const hadCtl = !!navigator.serviceWorker.controller; let reloaded = false;
+  // nouvelle version installée : la page se recharge une fois d'elle-même
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadCtl && !reloaded) { reloaded = true; location.reload(); } });
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {}));
+}</script>
 <script type="module" src="fb.js"></script>
 </head><body>
 <title>Pointage CFO CFA Hôpital</title>
@@ -260,7 +265,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
 
   <section id="v-exp" hidden>
     <div class="grid2">
-      <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><button id="signout" type="button">Se déconnecter</button></div>
+      <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 08/12/2026 · 16 systèmes (dont baby tracking, télédistribution, file d'attente)</p><button id="signout" type="button">Se déconnecter</button></div>
       <div class="card"><h3>Classeur Excel à jour</h3>
         <p>L'application fabrique ici, dans le navigateur, le classeur RAF CFO/CFA complet (Synthèse, Suivi Room by Room, RAF Quantités, Paramètres) rempli avec tous les pointages de l'équipe. Aucun ordinateur intermédiaire : enregistrez le fichier ou déposez-le dans OneDrive / SharePoint à la place de l'ancien. Les % se recalculent à l'ouverture dans Excel.</p>
         <button class="primary" id="toxl2">Télécharger le classeur Excel à jour</button>
