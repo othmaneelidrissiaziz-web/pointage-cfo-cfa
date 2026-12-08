@@ -209,6 +209,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
   <button role="tab" data-v="res" aria-selected="false">Réserves</button>
   <button role="tab" data-v="prog" aria-selected="false">Avancement</button>
   <button role="tab" data-v="exp" aria-selected="false">Export &amp; QR</button>
+  <button role="tab" data-v="ms" aria-selected="false">Mise en service</button>
 </nav></div></header>
 
 <main class="wrap">
@@ -265,7 +266,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
 
   <section id="v-exp" hidden>
     <div class="grid2">
-      <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 08/12/2026 · 16 systèmes (dont baby tracking, télédistribution, file d'attente)</p><button id="signout" type="button">Se déconnecter</button></div>
+      <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 08/12/2026 · 16 systèmes (dont baby tracking, télédistribution, file d'attente) · onglet Mise en service</p><button id="signout" type="button">Se déconnecter</button></div>
       <div class="card"><h3>Classeur Excel à jour</h3>
         <p>L'application fabrique ici, dans le navigateur, le classeur RAF CFO/CFA complet (Synthèse, Suivi Room by Room, RAF Quantités, Paramètres) rempli avec tous les pointages de l'équipe. Aucun ordinateur intermédiaire : enregistrez le fichier ou déposez-le dans OneDrive / SharePoint à la place de l'ancien. Les % se recalculent à l'ouverture dans Excel.</p>
         <button class="primary" id="toxl2">Télécharger le classeur Excel à jour</button>
@@ -282,6 +283,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
         <button class="primary" id="xq">Générer les étiquettes</button></div>
     </div>
     <p class="meta" id="xmsg"></p>
+  </section>
+
+  <section id="v-ms" hidden>
+    <div class="kpis" id="mskpis"></div>
+    <div class="tbl"><table><thead><tr><th>Système</th><th>Type</th><th class="num">Locaux concernés</th><th class="num">Terminés</th><th class="num">En cours</th><th class="num">Non démarrés</th><th>Avancement</th><th class="num">SS1</th><th class="num">RDC</th><th class="num">R+1</th><th class="num">R+2</th><th>Statut</th></tr></thead><tbody id="mstab"></tbody></table></div>
+    <p class="meta">Un local est compté pour un système s'il n'est pas marqué N/A. Terminé = 100 %, en cours = entre 1 et 99 %, non démarré = 0 %. Les colonnes SS1 à R+2 donnent l'avancement moyen de chaque niveau.</p>
   </section>
 </main>
 
@@ -671,6 +678,33 @@ function renderProg() {
   $("#ptab").innerHTML = rowsP.join("");
 }
 
+// ---------- mise en service des systèmes ----------
+function renderMS() {
+  const NIV_ORDER = NIVS; // SS1, RDC, R+1, R+2
+  const agg = SYS.map(() => ({n: 0, done: 0, wip: 0, nd: 0, sum: 0, lv: {}}));
+  ROOMS.forEach(r => { const v = vals(r);
+    v.forEach((x, k) => { if (x === "NA") return; const a = agg[k]; const L = a.lv[r.niv] || (a.lv[r.niv] = {n: 0, sum: 0});
+      a.n++; a.sum += x; L.n++; L.sum += x;
+      if (x >= 1) a.done++; else if (x > 0) a.wip++; else a.nd++; }); });
+  const tot = agg.reduce((s, a) => s + a.n, 0), totSum = agg.reduce((s, a) => s + a.sum, 0);
+  const full = agg.filter(a => a.n && a.done === a.n).length, started = agg.filter(a => a.done + a.wip > 0 && !(a.n && a.done === a.n)).length;
+  const notStarted = agg.filter(a => a.done + a.wip === 0).length;
+  $("#mskpis").innerHTML = `<div><small>Systèmes terminés</small><b>${full}</b> / ${SYS.length}</div><div><small>Systèmes en cours</small><b>${started}</b></div><div><small>Systèmes non démarrés</small><b>${notStarted}</b></div><div><small>Avancement moyen</small><b>${pc(tot ? totSum / tot : "")}</b></div>`;
+  const row = (a, k) => {
+    const avg = a.n ? a.sum / a.n : "";
+    const statut = !a.n ? "Sans objet" : a.done === a.n ? "Terminé" : a.done + a.wip > 0 ? "En cours" : "Non démarré";
+    const cls = statut === "Terminé" ? "t" : statut === "En cours" ? "ec" : statut === "Non démarré" ? "nd" : "";
+    const lvCells = NIV_ORDER.map(niv => { const L = a.lv[niv]; if (!L || !L.n) return `<td class="num">–</td>`; const m = L.sum / L.n;
+      return `<td class="num" style="${shade(m)}">${pc(m)}</td>`; }).join("");
+    return `<tr><td>${esc(SYS[k])}</td><td>${k < NC ? "CFO" : "CFA"}</td><td class="num">${a.n}</td><td class="num">${a.done}</td><td class="num">${a.wip}</td><td class="num">${a.nd}</td>
+      <td><span class="hbar"><i style="width:${(avg || 0) * 100}%"></i></span><span class="num">${pc(avg)}</span></td>${lvCells}
+      <td>${cls ? `<span class="st ${cls}">${statut}</span>` : statut}</td></tr>`;
+  };
+  const grp = (t) => `<tr style="font-weight:700;background:var(--sunk)"><td colspan="12">${t}</td></tr>`;
+  $("#mstab").innerHTML = grp("Courants forts (CFO)") + agg.slice(0, NC).map((a, k) => row(a, k)).join("") +
+    grp("Courants faibles (CFA)") + agg.slice(NC).map((a, k) => row(a, k + NC)).join("");
+}
+
 // ---------- export ----------
 const csvCell = v => { const s = String(v ?? ""); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const pcell = x => x === "NA" ? "N/A" : Math.round(x * 100) + "%";
@@ -759,7 +793,7 @@ function markCur(code) { curMark = code; pmk.querySelectorAll(".mk.cur").forEach
 function showOnPlan(code) {
   const r = BY[code]; if (!r || !r.p) { toast("Ce local n'est pas repéré sur le plan"); return; }
   st.view = "plan"; document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", x.dataset.v === "plan"));
-  ["plan", "rooms", "res", "prog", "exp"].forEach(v => $("#v-" + v).hidden = v !== "plan");
+  ["plan", "rooms", "res", "prog", "exp", "ms"].forEach(v => $("#v-" + v).hidden = v !== "plan");
   planShow(r.niv, r.z); curMark = code; renderMarks(); requestAnimationFrame(() => centerOn(r, 1));
 }
 // gestes : glisser, pincer, molette ; un « tap » sur une pastille ouvre la fiche
@@ -795,8 +829,8 @@ window.addEventListener("resize", () => { if (st.view === "plan") applyZ(); });
 // ---------- vues ----------
 document.querySelector("nav.tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.view = b.dataset.v;
   document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
-  ["plan", "rooms", "res", "prog", "exp"].forEach(v => $("#v-" + v).hidden = v !== st.view); if (st.view === "plan") planShow(); renderAll(); };
-function renderAll() { if (st.view === "plan") renderMarks(); if (st.view === "rooms") renderList(); if (st.view === "res") renderRes(); if (st.view === "prog") renderProg(); if (cur && !cur.dirty) { cur.orig = vals(BY[cur.code]); cur.v = cur.orig.slice(); keepScroll(renderSheet); } }
+  ["plan", "rooms", "res", "prog", "exp", "ms"].forEach(v => $("#v-" + v).hidden = v !== st.view); if (st.view === "plan") planShow(); renderAll(); };
+function renderAll() { if (st.view === "plan") renderMarks(); if (st.view === "rooms") renderList(); if (st.view === "res") renderRes(); if (st.view === "prog") renderProg(); if (st.view === "ms") renderMS(); if (cur && !cur.dirty) { cur.orig = vals(BY[cur.code]); cur.v = cur.orig.slice(); keepScroll(renderSheet); } }
 function fromHash() { const h = decodeURIComponent((location.hash || "").slice(1)); if (h && BY[h]) openRoom(h); }
 window.addEventListener("hashchange", fromHash);
 
