@@ -287,8 +287,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
 
   <section id="v-ms" hidden>
     <div class="kpis" id="mskpis"></div>
-    <div class="tbl"><table><thead><tr><th>Système</th><th>Type</th><th class="num">Locaux concernés</th><th class="num">Terminés</th><th class="num">En cours</th><th class="num">Non démarrés</th><th>Avancement</th><th class="num">SS1</th><th class="num">RDC</th><th class="num">R+1</th><th class="num">R+2</th><th>Statut</th></tr></thead><tbody id="mstab"></tbody></table></div>
-    <p class="meta">Un local est compté pour un système s'il n'est pas marqué N/A. Terminé = 100 %, en cours = entre 1 et 99 %, non démarré = 0 %. Les colonnes SS1 à R+2 donnent l'avancement moyen de chaque niveau.</p>
+    <div class="tbl"><table><thead><tr><th rowspan="2">Système CFA</th><th colspan="3">Nord</th><th colspan="3">Sud</th></tr><tr><th class="num">Terminés / concernés</th><th>Avancement</th><th>Statut</th><th class="num">Terminés / concernés</th><th>Avancement</th><th>Statut</th></tr></thead><tbody id="mstab"></tbody></table></div>
+    <p class="meta">Systèmes courants faibles (CFA) uniquement, par zone Nord et Sud. Un local est compté pour un système s'il n'est pas marqué N/A. Terminé = 100 %, en cours = entre 1 et 99 %, non démarré = 0 %.</p>
   </section>
 </main>
 
@@ -678,32 +678,28 @@ function renderProg() {
   $("#ptab").innerHTML = rowsP.join("");
 }
 
-// ---------- mise en service des systèmes ----------
+// ---------- mise en service des systèmes CFA, par zone Nord / Sud ----------
 function renderMS() {
-  const NIV_ORDER = NIVS; // SS1, RDC, R+1, R+2
-  const agg = SYS.map(() => ({n: 0, done: 0, wip: 0, nd: 0, sum: 0, lv: {}}));
+  const CFA = SYS.slice(NC).map((_, i) => i + NC);
+  const agg = SYS.map(() => [0, 1].map(() => ({n: 0, done: 0, wip: 0, nd: 0, sum: 0})));
   ROOMS.forEach(r => { const v = vals(r);
-    v.forEach((x, k) => { if (x === "NA") return; const a = agg[k]; const L = a.lv[r.niv] || (a.lv[r.niv] = {n: 0, sum: 0});
-      a.n++; a.sum += x; L.n++; L.sum += x;
-      if (x >= 1) a.done++; else if (x > 0) a.wip++; else a.nd++; }); });
-  const tot = agg.reduce((s, a) => s + a.n, 0), totSum = agg.reduce((s, a) => s + a.sum, 0);
-  const full = agg.filter(a => a.n && a.done === a.n).length, started = agg.filter(a => a.done + a.wip > 0 && !(a.n && a.done === a.n)).length;
-  const notStarted = agg.filter(a => a.done + a.wip === 0).length;
-  $("#mskpis").innerHTML = `<div><small>Systèmes terminés</small><b>${full}</b> / ${SYS.length}</div><div><small>Systèmes en cours</small><b>${started}</b></div><div><small>Systèmes non démarrés</small><b>${notStarted}</b></div><div><small>Avancement moyen</small><b>${pc(tot ? totSum / tot : "")}</b></div>`;
-  const row = (a, k) => {
+    CFA.forEach(k => { const x = v[k]; if (x === "NA") return; const a = agg[k][r.z];
+      a.n++; a.sum += x; if (x >= 1) a.done++; else if (x > 0) a.wip++; else a.nd++; }); });
+  const sumZ = z => CFA.reduce((s, k) => { const a = agg[k][z]; return { n: s.n + a.n, sum: s.sum + a.sum }; }, {n: 0, sum: 0});
+  const fullZ = z => CFA.filter(k => agg[k][z].n && agg[k][z].done === agg[k][z].n).length;
+  const avgZ = z => { const s = sumZ(z); return s.n ? s.sum / s.n : ""; };
+  $("#mskpis").innerHTML = [0, 1].map(z => `<div><small>Systèmes CFA terminés · ${ZN[z]}</small><b>${fullZ(z)}</b> / ${CFA.length}</div>`).join("") +
+    [0, 1].map(z => `<div><small>Avancement CFA · ${ZN[z]}</small><b>${pc(avgZ(z))}</b></div>`).join("");
+  const cells = (a) => {
     const avg = a.n ? a.sum / a.n : "";
     const statut = !a.n ? "Sans objet" : a.done === a.n ? "Terminé" : a.done + a.wip > 0 ? "En cours" : "Non démarré";
     const cls = statut === "Terminé" ? "t" : statut === "En cours" ? "ec" : statut === "Non démarré" ? "nd" : "";
-    const lvCells = NIV_ORDER.map(niv => { const L = a.lv[niv]; if (!L || !L.n) return `<td class="num">–</td>`; const m = L.sum / L.n;
-      return `<td class="num" style="${shade(m)}">${pc(m)}</td>`; }).join("");
-    return `<tr><td>${esc(SYS[k])}</td><td>${k < NC ? "CFO" : "CFA"}</td><td class="num">${a.n}</td><td class="num">${a.done}</td><td class="num">${a.wip}</td><td class="num">${a.nd}</td>
-      <td><span class="hbar"><i style="width:${(avg || 0) * 100}%"></i></span><span class="num">${pc(avg)}</span></td>${lvCells}
-      <td>${cls ? `<span class="st ${cls}">${statut}</span>` : statut}</td></tr>`;
+    return `<td class="num">${a.done} / ${a.n}</td><td><span class="hbar"><i style="width:${(avg || 0) * 100}%"></i></span><span class="num">${pc(avg)}</span></td><td>${cls ? `<span class="st ${cls}">${statut}</span>` : statut}</td>`;
   };
-  const grp = (t) => `<tr style="font-weight:700;background:var(--sunk)"><td colspan="12">${t}</td></tr>`;
-  $("#mstab").innerHTML = grp("Courants forts (CFO)") + agg.slice(0, NC).map((a, k) => row(a, k)).join("") +
-    grp("Courants faibles (CFA)") + agg.slice(NC).map((a, k) => row(a, k + NC)).join("");
+  $("#mstab").innerHTML = CFA.map(k => `<tr><td>${esc(SYS[k])}</td>${cells(agg[k][0])}${cells(agg[k][1])}</tr>`).join("") +
+    `<tr style="font-weight:700;background:var(--sunk)"><td>Total CFA</td>${[0, 1].map(z => { const s = sumZ(z); return `<td class="num">${CFA.reduce((t, k) => t + agg[k][z].done, 0)} / ${s.n}</td><td><span class="hbar"><i style="width:${(avgZ(z) || 0) * 100}%"></i></span><span class="num">${pc(avgZ(z))}</span></td><td></td>`; }).join("")}</tr>`;
 }
+
 
 // ---------- export ----------
 const csvCell = v => { const s = String(v ?? ""); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
