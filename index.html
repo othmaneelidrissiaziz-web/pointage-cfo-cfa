@@ -159,6 +159,8 @@ textarea{width:100%;min-height:64px;resize:vertical}
 .primary:disabled{opacity:.45}
 .ghost{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px;font-weight:600}
 .meta{font-size:12px;color:var(--muted);margin-top:6px}
+.mes{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin:6px 0 10px;padding:8px 10px;background:var(--sunk);border-radius:8px}
+.mes input{width:20px;height:20px}
 .hist{font-size:12px;color:var(--muted);margin:6px 0 0;padding:0;list-style:none}
 .hist li{padding:3px 0;border-bottom:1px dashed var(--line)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -287,8 +289,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
 
   <section id="v-ms" hidden>
     <div class="kpis" id="mskpis"></div>
-    <div class="tbl"><table><thead><tr><th rowspan="2">Système CFA</th><th colspan="3">Nord</th><th colspan="3">Sud</th></tr><tr><th class="num">Terminés / concernés</th><th>Avancement</th><th>Statut</th><th class="num">Terminés / concernés</th><th>Avancement</th><th>Statut</th></tr></thead><tbody id="mstab"></tbody></table></div>
-    <p class="meta">Systèmes courants faibles (CFA) uniquement, par zone Nord et Sud. Un local est compté pour un système s'il n'est pas marqué N/A. Terminé = 100 %, en cours = entre 1 et 99 %, non démarré = 0 %.</p>
+    <div class="tbl"><table><thead><tr><th rowspan="2">Système CFA</th><th colspan="3">Nord</th><th colspan="3">Sud</th></tr><tr><th class="num">MES / concernés</th><th>Avancement</th><th>État</th><th class="num">MES / concernés</th><th>Avancement</th><th>Statut</th></tr></thead><tbody id="mstab"></tbody></table></div>
+    <p class="meta">Systèmes courants faibles (CFA) par zone Nord et Sud. État basé uniquement sur la case MES de chaque fiche de local : Mise en service = toutes les cases cochées, En cours = quelques cases, Non démarré = aucune. Un local N/A pour un système n'est pas compté.</p>
   </section>
 </main>
 
@@ -332,6 +334,9 @@ let pending = {};
 try { pending = JSON.parse(localStorage.getItem("pending") || "{}"); } catch(e) { pending = {}; }
 
 function base(r) { return SYS.map((_, k) => (r.mask >> k) & 1 ? "NA" : 0); }
+function mesOf(code) { const d = P[code]; return SYS.map((_, k) => !!(d && d.mes && d.mes[k])); }
+function mesText(prev, next) { const o = []; for (let k = NC; k < SYS.length; k++) if (!!prev[k] !== !!next[k]) o.push(`MES ${SYS[k]} ${next[k] ? "oui" : "non"}`); return o.join(", "); }
+function isDirty() { return cur.v.some((y, i) => y !== cur.orig[i]) || cur.note !== ((P[cur.code] || {}).note || "") || cur.mes.some((y, i) => y !== cur.origMes[i]); }
 function vals(r) { const d = P[r.code]; const b = base(r); if (!d || !d.v) return b; return b.map((x, k) => d.v[k] !== undefined ? d.v[k] : x); }
 function lot(v, a, b) { let num = 0, den = 0; for (let k = a; k < b; k++) { if (v[k] === "NA") continue; num += v[k] * W[k]; den += W[k]; } return den ? num / den : ""; }
 function calc(v) { const c = lot(v, 0, NC), f = lot(v, NC, SYS.length); const g = c === "" ? f : f === "" ? c : c * SPLIT[0] + f * SPLIT[1]; return {c, f, g}; }
@@ -408,7 +413,7 @@ async function quickSet(code, k, x) {
   const r = BY[code], prevV = vals(r); if (prevV[k] === x) return;
   const v = prevV.slice(); v[k] = x; const prev = P[code] || {};
   const h = (prev.h || []).concat([{at: new Date().toISOString(), by: me, t: changeText(prevV, v)}]).slice(-20);
-  const body = {code, niv: r.niv, v, note: prev.note || "", by: me, at: new Date().toISOString(), h};
+  const body = {code, niv: r.niv, v, mes: prev.mes || [], note: prev.note || "", by: me, at: new Date().toISOString(), h};
   P[code] = body; pending[code] = body; persistPending(); touchLocal(); renderList();
   await flush(); toast(pending[code] ? `N° ${r.n} gardé sur ce téléphone, envoi à la reconnexion` : `N° ${r.n} · ${SYS[k]} : ${cellv(x)}`);
 }
@@ -450,7 +455,7 @@ $("#st").onclick = e => { const b = e.target.closest(".chip"); if (!b) return; s
 function openRoom(code) {
   const r = BY[code]; if (!r) return;
   const d = P[code] || {};
-  cur = {code, v: vals(r), orig: vals(r), note: d.note || "", dirty: false};
+  cur = {code, v: vals(r), orig: vals(r), note: d.note || "", dirty: false, mes: mesOf(code), origMes: mesOf(code)};
   renderSheet(); $("#sheet").hidden = false; $("#sheet").scrollTop = 0;
 }
 function goRel(d) {
@@ -468,6 +473,10 @@ function sysRow(k) {
   return `<div class="sys${ch ? " changed" : ""}"><div class="n">${esc(SYS[k])}<em>poids ${Math.round(W[k] * 100)} %</em></div>
    <div class="opts" role="group" aria-label="${esc(SYS[k])}">${VALS.map(x => `<button data-k="${k}" data-x="${x}" class="${x === "NA" ? "na" : ""}" aria-pressed="${x === v}" ${canWrite ? "" : "disabled"}>${x === "NA" ? "N/A" : Math.round(x * 100)}</button>`).join("")}</div></div>`;
 }
+function mesRow(k) {
+  if (k < NC || cur.v[k] === "NA") return "";
+  return `<label class="mes"><input type="checkbox" data-mes="${k}" ${cur.mes[k] ? "checked" : ""} ${canWrite ? "" : "disabled"}> Mise en service (MES)</label>`;
+}
 function renderSheet() {
   const r = BY[cur.code], d = P[cur.code], c = calc(cur.v);
   const rs = RES.filter(x => x.code === cur.code);
@@ -478,7 +487,7 @@ function renderSheet() {
     <div class="score"><div><small>Global</small><b>${pc(c.g)}</b></div><div class="c"><small>CFO</small><b>${pc(c.c)}</b></div><div class="a"><small>CFA</small><b>${pc(c.f)}</b></div></div>
     ${canWrite ? "" : '<p class="meta">Lecture seule : votre accès à cette page ne permet pas de pointer.</p>'}
     <div class="c"><div class="lot c"><h3>Courants forts</h3>${canWrite ? '<button data-all="c">Tout à 100 %</button>' : ""}</div>${SYS.slice(0, NC).map((_, k) => sysRow(k)).join("")}</div>
-    <div class="a"><div class="lot a"><h3>Courants faibles</h3>${canWrite ? '<button data-all="a">Tout à 100 %</button>' : ""}</div>${SYS.slice(NC).map((_, k) => sysRow(k + NC)).join("")}</div>
+    <div class="a"><div class="lot a"><h3>Courants faibles</h3>${canWrite ? '<button data-all="a">Tout à 100 %</button>' : ""}</div>${SYS.slice(NC).map((_, k) => sysRow(k + NC) + mesRow(k + NC)).join("")}</div>
     <label class="f" for="note">Observation sur le local</label>
     <textarea id="note" placeholder="Ex. faux plafond non posé, attente plaquiste" ${canWrite ? "" : "disabled"}>${esc(cur.note)}</textarea>
     <p class="meta">${d && d.at ? `Dernier pointage : ${new Date(d.at).toLocaleString("fr-FR", {dateStyle: "short", timeStyle: "short"})}${who ? " par " + esc(who) : ""}` : "Jamais pointé sur le chantier."}</p>
@@ -508,7 +517,7 @@ function resCard(x) {
 $("#sheet").addEventListener("click", e => {
   if (e.target.id === "close") return closeRoom();
   const o = e.target.closest(".opts button");
-  if (o) { const k = +o.dataset.k, x = o.dataset.x === "NA" ? "NA" : +o.dataset.x; cur.v[k] = x; cur.dirty = cur.v.some((y, i) => y !== cur.orig[i]) || cur.note !== ((P[cur.code] || {}).note || ""); keepScroll(renderSheet); return; }
+  if (o) { const k = +o.dataset.k, x = o.dataset.x === "NA" ? "NA" : +o.dataset.x; cur.v[k] = x; cur.dirty = isDirty(); keepScroll(renderSheet); return; }
   const a = e.target.closest("[data-all]");
   if (a) { const [s, t] = a.dataset.all === "c" ? [0, NC] : [NC, SYS.length]; for (let k = s; k < t; k++) if (cur.v[k] !== "NA") cur.v[k] = 1; cur.dirty = true; keepScroll(renderSheet); return; }
   if (e.target.id === "save") return saveRoom();
@@ -519,6 +528,7 @@ $("#sheet").addEventListener("click", e => {
   if (e.target.dataset.reopen) return setRes(e.target.dataset.reopen, "Ouverte");
 });
 $("#sheet").addEventListener("input", e => { if (e.target.id === "note") { cur.note = e.target.value; if (!cur.dirty) { cur.dirty = true; const b = $("#save"); if (b) { b.disabled = false; b.textContent = "Enregistrer le pointage"; } } } });
+$("#sheet").addEventListener("change", e => { const k = e.target.dataset.mes; if (k === undefined) return; cur.mes[+k] = e.target.checked; cur.dirty = isDirty(); keepScroll(renderSheet); });
 $("#sheet").addEventListener("submit", e => { e.preventDefault(); if (e.target.id === "rf") addRes(); });
 function keepScroll(fn) { const s = $("#sheet").scrollTop; const ta = $("#note"); if (ta) cur.note = ta.value; fn(); $("#sheet").scrollTop = s; }
 
@@ -528,10 +538,12 @@ function changeText(prev, next) {
 }
 async function saveRoom() {
   const r = BY[cur.code], prev = P[cur.code] || {};
-  const h = (prev.h || []).concat([{at: new Date().toISOString(), by: me, t: changeText(cur.orig, cur.v)}]).slice(-20);
-  const body = {code: r.code, niv: r.niv, v: cur.v.slice(), note: cur.note, by: me, at: new Date().toISOString(), h};
+  const vt = cur.v.some((x, i) => x !== cur.orig[i]) ? changeText(cur.orig, cur.v) : "";
+  const tx = [vt, mesText(cur.origMes, cur.mes)].filter(Boolean).join(", ") || "observation";
+  const h = (prev.h || []).concat([{at: new Date().toISOString(), by: me, t: tx}]).slice(-20);
+  const body = {code: r.code, niv: r.niv, v: cur.v.slice(), mes: cur.mes.slice(), note: cur.note, by: me, at: new Date().toISOString(), h};
   P[r.code] = body; pending[r.code] = body; persistPending(); touchLocal();
-  cur.orig = cur.v.slice(); cur.dirty = false; keepScroll(renderSheet);
+  cur.orig = cur.v.slice(); cur.origMes = cur.mes.slice(); cur.dirty = false; keepScroll(renderSheet);
   await flush(); toast(pending[r.code] ? "Pointage gardé sur ce téléphone, envoi à la reconnexion" : "Pointage enregistré");
 }
 function persistPending() { try { localStorage.setItem("pending", JSON.stringify(pending)); } catch(e) {} setSync(); }
@@ -682,18 +694,18 @@ function renderProg() {
 function renderMS() {
   const CFA = SYS.slice(NC).map((_, i) => i + NC);
   const agg = SYS.map(() => [0, 1].map(() => ({n: 0, done: 0, wip: 0, nd: 0, sum: 0})));
-  ROOMS.forEach(r => { const v = vals(r);
-    CFA.forEach(k => { const x = v[k]; if (x === "NA") return; const a = agg[k][r.z];
-      a.n++; a.sum += x; if (x >= 1) a.done++; else if (x > 0) a.wip++; else a.nd++; }); });
+  ROOMS.forEach(r => { const v = vals(r), m = mesOf(r.code);
+    CFA.forEach(k => { if (v[k] === "NA") return; const a = agg[k][r.z];
+      a.n++; if (m[k]) { a.done++; a.sum++; } else a.nd++; }); });
   const sumZ = z => CFA.reduce((s, k) => { const a = agg[k][z]; return { n: s.n + a.n, sum: s.sum + a.sum }; }, {n: 0, sum: 0});
   const fullZ = z => CFA.filter(k => agg[k][z].n && agg[k][z].done === agg[k][z].n).length;
   const avgZ = z => { const s = sumZ(z); return s.n ? s.sum / s.n : ""; };
-  $("#mskpis").innerHTML = [0, 1].map(z => `<div><small>Systèmes CFA terminés · ${ZN[z]}</small><b>${fullZ(z)}</b> / ${CFA.length}</div>`).join("") +
-    [0, 1].map(z => `<div><small>Avancement CFA · ${ZN[z]}</small><b>${pc(avgZ(z))}</b></div>`).join("");
+  $("#mskpis").innerHTML = [0, 1].map(z => `<div><small>Systèmes CFA mis en service · ${ZN[z]}</small><b>${fullZ(z)}</b> / ${CFA.length}</div>`).join("") +
+    [0, 1].map(z => `<div><small>MES CFA · ${ZN[z]}</small><b>${pc(avgZ(z))}</b></div>`).join("");
   const cells = (a) => {
     const avg = a.n ? a.sum / a.n : "";
-    const statut = !a.n ? "Sans objet" : a.done === a.n ? "Terminé" : a.done + a.wip > 0 ? "En cours" : "Non démarré";
-    const cls = statut === "Terminé" ? "t" : statut === "En cours" ? "ec" : statut === "Non démarré" ? "nd" : "";
+    const statut = !a.n ? "Sans objet" : a.done === a.n ? "Mise en service" : a.done > 0 ? "En cours" : "Non démarré";
+    const cls = statut === "Mise en service" ? "t" : statut === "En cours" ? "ec" : statut === "Non démarré" ? "nd" : "";
     return `<td class="num">${a.done} / ${a.n}</td><td><span class="hbar"><i style="width:${(avg || 0) * 100}%"></i></span><span class="num">${pc(avg)}</span></td><td>${cls ? `<span class="st ${cls}">${statut}</span>` : statut}</td>`;
   };
   $("#mstab").innerHTML = CFA.map(k => `<tr><td>${esc(SYS[k])}</td>${cells(agg[k][0])}${cells(agg[k][1])}</tr>`).join("") +
@@ -826,7 +838,7 @@ window.addEventListener("resize", () => { if (st.view === "plan") applyZ(); });
 document.querySelector("nav.tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.view = b.dataset.v;
   document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
   ["plan", "rooms", "res", "prog", "exp", "ms"].forEach(v => $("#v-" + v).hidden = v !== st.view); if (st.view === "plan") planShow(); renderAll(); };
-function renderAll() { if (st.view === "plan") renderMarks(); if (st.view === "rooms") renderList(); if (st.view === "res") renderRes(); if (st.view === "prog") renderProg(); if (st.view === "ms") renderMS(); if (cur && !cur.dirty) { cur.orig = vals(BY[cur.code]); cur.v = cur.orig.slice(); keepScroll(renderSheet); } }
+function renderAll() { if (st.view === "plan") renderMarks(); if (st.view === "rooms") renderList(); if (st.view === "res") renderRes(); if (st.view === "prog") renderProg(); if (st.view === "ms") renderMS(); if (cur && !cur.dirty) { cur.orig = vals(BY[cur.code]); cur.v = cur.orig.slice(); cur.origMes = mesOf(cur.code); cur.mes = cur.origMes.slice(); keepScroll(renderSheet); } }
 function fromHash() { const h = decodeURIComponent((location.hash || "").slice(1)); if (h && BY[h]) openRoom(h); }
 window.addEventListener("hashchange", fromHash);
 
