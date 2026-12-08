@@ -71,11 +71,11 @@ async function seedOnce() {
 }
 let started = false;
 async function start(u) {
-  // compte autorisé ? (les règles Firestore n'acceptent que les adresses listées)
+  // compte accepté ? (les règles Firestore n'acceptent que les comptes Google vérifiés)
   try { await getDoc(doc(fs, "meta", "seed")); }
   catch (e) {
     if (e && e.code === "permission-denied") {
-      say(`Le compte ${u.email} n'est pas autorisé. Demandez au responsable de l'ajouter, ou connectez-vous avec un autre compte.`);
+      say(`Connexion refusée pour ${u.email}. Vérifiez que le compte Google est vérifié, ou essayez un autre compte.`);
       document.getElementById("gout").hidden = false; return;
     }
   }
