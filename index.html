@@ -290,6 +290,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
   <section id="v-ms" hidden>
     <div class="kpis" id="mskpis"></div>
     <div class="tbl"><table><thead><tr><th rowspan="2">Système CFA</th><th colspan="3">Nord</th><th colspan="3">Sud</th></tr><tr><th class="num">MES / concernés</th><th>Avancement</th><th>État</th><th class="num">MES / concernés</th><th>Avancement</th><th>Statut</th></tr></thead><tbody id="mstab"></tbody></table></div>
+    <p><button class="primary" id="msxl">Télécharger l'Excel de mise en service</button> <span class="meta" id="msmsg"></span></p>
     <p class="meta">Systèmes courants faibles (CFA) par zone Nord et Sud. État basé uniquement sur la case MES de chaque fiche de local : Mise en service = toutes les cases cochées, En cours = quelques cases, Non démarré = aucune. Un local N/A pour un système n'est pas compté.</p>
   </section>
 </main>
@@ -712,6 +713,78 @@ function renderMS() {
     `<tr style="font-weight:700;background:var(--sunk)"><td>Total CFA</td>${[0, 1].map(z => { const s = sumZ(z); return `<td class="num">${CFA.reduce((t, k) => t + agg[k][z].done, 0)} / ${s.n}</td><td><span class="hbar"><i style="width:${(avgZ(z) || 0) * 100}%"></i></span><span class="num">${pc(avgZ(z))}</span></td><td></td>`; }).join("")}</tr>`;
 }
 
+
+// ---------- Excel de mise en service (CFA) ----------
+const xcol = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+const xcell = (ref, v, s, f) => {
+  const sa = s ? ` s="${s}"` : "";
+  if (f !== undefined) return typeof v === "number" ? `<c r="${ref}"${sa}><f>${xesc(f)}</f><v>${v}</v></c>` : `<c r="${ref}"${sa} t="str"><f>${xesc(f)}</f><v>${xesc(v)}</v></c>`;
+  if (typeof v === "number") return `<c r="${ref}"${sa}><v>${v}</v></c>`;
+  return `<c r="${ref}"${sa} t="inlineStr"><is><t>${xesc(v)}</t></is></c>`;
+};
+const xrow = (i, cells) => `<row r="${i}">${cells.join("")}</row>`;
+const XNS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+async function buildMESxlsx() {
+  if (typeof JSZip === "undefined") throw new Error("Bibliothèque ZIP non chargée");
+  const CFA = SYS.slice(NC).map((_, i) => i + NC);
+  const last = ROOMS.length + 1;
+  const rng = c => `'MES par local'!$${c}$2:$${c}$${last}`;
+  const zoneR = rng("D");
+  // 1) une ligne par local : N/A ou 1 (MES cochée) / 0
+  const data = ROOMS.map(r => { const v = vals(r), m = mesOf(r.code);
+    return [r.n, r.code, NL[r.niv], ZN[r.z], D.svc[r.svc], r.nom, ...CFA.map(k => v[k] === "NA" ? "N/A" : (m[k] ? 1 : 0))]; });
+  const head = ["N°", "Code local", "Niveau", "Zone", "Service", "Désignation", ...CFA.map(k => SYS[k])];
+  const s2 = [xrow(1, head.map((t, i) => xcell(xcol(i) + "1", t, 2)))]
+    .concat(data.map((row, i) => xrow(i + 2, row.map((x, j) => xcell(xcol(j) + (i + 2), x, 0)))));
+  const sheet2 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${XNS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="8" customWidth="1"/><col min="2" max="2" width="16" customWidth="1"/><col min="5" max="6" width="34" customWidth="1"/><col min="7" max="17" width="18" customWidth="1"/></cols><sheetData>${s2.join("")}</sheetData></worksheet>`;
+  // 2) synthèse par système et par zone, en formules (recalculées à l'ouverture)
+  const s1 = [];
+  s1.push(xrow(1, [xcell("A1", "Mise en service des systèmes CFA · " + new Date().toLocaleDateString("fr-FR"), 2)]));
+  s1.push(xrow(2, [xcell("A2", "MES = case cochée sur la fiche du local. Concernés = locaux non N/A pour le système.", 0)]));
+  const hd = ["Système CFA", "Concernés Nord", "MES Nord", "Avancement Nord", "État Nord", "Concernés Sud", "MES Sud", "Avancement Sud", "État Sud"];
+  s1.push(xrow(3, hd.map((t, i) => xcell(xcol(i) + "3", t, 2))));
+  const tot = [[0, 0], [0, 0]];
+  CFA.forEach((k, j) => {
+    const row = 4 + j, L = rng(xcol(6 + j)), cells = [xcell("A" + row, SYS[k], 0)];
+    [0, 1].forEach(zi => {
+      const b = 1 + zi * 4, cB = xcol(b) + row, cC = xcol(b + 1) + row, cD = xcol(b + 2) + row;
+      const conc = data.filter(x => x[3] === ZN[zi] && x[6 + j] !== "N/A").length;
+      const mes = data.filter(x => x[3] === ZN[zi] && x[6 + j] === 1).length;
+      tot[zi][0] += conc; tot[zi][1] += mes;
+      const av = conc ? mes / conc : "", et = !conc ? "Sans objet" : mes === conc ? "Mise en service" : mes > 0 ? "En cours" : "Non démarré";
+      cells.push(xcell(cB, conc, 0, `COUNTIFS(${zoneR},"${ZN[zi]}",${L},"<>N/A")`),
+        xcell(cC, mes, 0, `COUNTIFS(${zoneR},"${ZN[zi]}",${L},1)`),
+        xcell(cD, av, 1, `IF(${cB}=0,"",${cC}/${cB})`),
+        xcell(xcol(b + 3) + row, et, 0, `IF(${cB}=0,"Sans objet",IF(${cC}=${cB},"Mise en service",IF(${cC}>0,"En cours","Non démarré")))`));
+    });
+    s1.push(xrow(row, cells));
+  });
+  const tr = 4 + CFA.length, r1 = 4, r2 = tr - 1, tcells = [xcell("A" + tr, "Total CFA", 2)];
+  [0, 1].forEach(zi => {
+    const b = 1 + zi * 4, cB = xcol(b) + tr, cC = xcol(b + 1) + tr, cD = xcol(b + 2) + tr;
+    tcells.push(xcell(cB, tot[zi][0], 2, `SUM(${xcol(b)}${r1}:${xcol(b)}${r2})`), xcell(cC, tot[zi][1], 2, `SUM(${xcol(b + 1)}${r1}:${xcol(b + 1)}${r2})`),
+      xcell(cD, tot[zi][0] ? tot[zi][1] / tot[zi][0] : "", 1, `IF(${cB}=0,"",${cC}/${cB})`));
+  });
+  s1.push(xrow(tr, tcells));
+  const sheet1 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${XNS}><sheetViews><sheetView workbookViewId="0"/></sheetViews><cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="9" width="17" customWidth="1"/></cols><sheetData>${s1.join("")}</sheetData></worksheet>`;
+  const wb = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${XNS}><sheets><sheet name="Synthèse MES" sheetId="1" r:id="rId1"/><sheet name="MES par local" sheetId="2" r:id="rId2"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="9" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>`;
+  const RT = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`);
+  zip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  zip.file("xl/workbook.xml", wb);
+  zip.file("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RT}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${RT}/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${RT}/styles" Target="styles.xml"/></Relationships>`);
+  zip.file("xl/worksheets/sheet1.xml", sheet1);
+  zip.file("xl/worksheets/sheet2.xml", sheet2);
+  zip.file("xl/styles.xml", styles);
+  return zip.generateAsync({type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", compression: "DEFLATE"});
+}
+$("#msxl").onclick = async () => {
+  const msg = $("#msmsg"); msg.textContent = "Préparation du fichier…";
+  try { const blob = await buildMESxlsx(); await downloads.save({filename: `mise_en_service_CFA_${new Date().toISOString().slice(0, 10)}.xlsx`, data: blob}); msg.textContent = "Fichier prêt : ouvrez-le dans Excel."; }
+  catch (e) { msg.textContent = "Fichier non créé : " + e.message; }
+};
 
 // ---------- export ----------
 const csvCell = v => { const s = String(v ?? ""); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
