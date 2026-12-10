@@ -977,6 +977,18 @@ svcOptions($("#svc"), 0, true); renderList(); setSync(); requestAnimationFrame((
   [1, 2, 3, 4].forEach(n => db.collection("pointages").where("niv", "==", n).onSnapshot(s => { if (!s.fromCache) SRV.add(n); s.docs.forEach(d => { if (!pending[d.id]) P[d.id] = migP(d.data()); }); s.docChanges().forEach(c => { if (c.type === "removed") delete P[c.doc.id]; }); soon(); }, onErr));
   db.collection("reserves").orderBy("at", "desc").limit(1000).onSnapshot(s => { RES = pendRes.map(x => ({...x, photoUrl: x.photoData || ""})).concat(s.docs.map(d => ({...d.data(), id: d.id}))); soon(); }, onErr);
   flush();
+  // Remise à 100 % du R+1 (éclairage, prises, BAES, volets roulants) : une fois par appareil,
+  // uniquement quand les 4 niveaux sont chargés depuis le serveur ; aucun autre système n'est touché.
+  const MIG = "fix-r1-ecl-pri-baes-vol-v1";
+  if (canWrite && !localStorage.getItem(MIG)) {
+    for (let i = 0; i < 120 && SRV.size < 4; i++) await new Promise(r => setTimeout(r, 1000));
+    if (SRV.size === 4) {
+      await new Promise(r => setTimeout(r, 1500));
+      for (const [k, l] of [[0, "Éclairage"], [1, "Prises de courant"], [2, "BAES"], [3, "Volets roulants"]]) await all100(k, l, 100, true);
+      if (ROOMS.filter(r => r.niv === 1).every(r => { const v = vals(r); return [0, 1, 2, 3].every(k => v[k] === "NA" || v[k] === 1); })) localStorage.setItem(MIG, new Date().toISOString());
+      renderAll();
+    }
+  }
 })();
 </script>
 
