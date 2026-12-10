@@ -974,7 +974,9 @@ svcOptions($("#svc"), 0, true); renderList(); setSync(); requestAnimationFrame((
       await all100(1, "Prises de courant", 100, true);
       await all100(2, "BAES", 100, true);
       await all100(14, "Contrôle d'accès", 90, true);
-      localStorage.setItem(MIG, new Date().toISOString());
+      // on ne marque comme fait que si tous les locaux R+1 concernés ont bien la valeur (sinon nouvelle tentative au prochain chargement)
+      const ok = ROOMS.filter(r => r.niv === 1).every(r => { const v = vals(r); return [[0, 1], [1, 1], [2, 1], [14, 0.9]].every(([k, t]) => v[k] === "NA" || v[k] === t); });
+      if (ok) localStorage.setItem(MIG, new Date().toISOString());
       renderAll();
     }
   }
