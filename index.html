@@ -726,12 +726,12 @@ function renderMS() {
 
 
 // ---------- systèmes mis à 100 % pour le R+1 ----------
-async function all100(sysIdx, label, pct = 100) {
+async function all100(sysIdx, label, pct = 100, silent = false) {
   const msg = $("#eclmsg"), val = pct / 100;
   if (!canWrite) { msg.textContent = "Accès en lecture seule."; return; }
   const rooms = ROOMS.filter(r => r.niv === 1 && vals(r)[sysIdx] !== "NA" && vals(r)[sysIdx] !== val);
-  if (!rooms.length) { msg.textContent = `${label} : tous les locaux du R+1 sont déjà à ${pct} % (ou N/A).`; return; }
-  if (!confirm(`Mettre ${label} à ${pct} % pour ${rooms.length} locaux du R+1 ?`)) return;
+  if (!rooms.length) { if (!silent) msg.textContent = `${label} : tous les locaux du R+1 sont déjà à ${pct} % (ou N/A).`; return; }
+  if (!silent && !confirm(`Mettre ${label} à ${pct} % pour ${rooms.length} locaux du R+1 ?`)) return;
   const at = new Date().toISOString(), tag = `${label} ${pct} % (R+1)`;
   rooms.forEach(r => {
     const prev = P[r.code] || {}, mes = mesOf(r.code), v = vals(r).slice(); v[sysIdx] = val;
@@ -965,6 +965,19 @@ svcOptions($("#svc"), 0, true); renderList(); setSync(); requestAnimationFrame((
   [1, 2, 3, 4].forEach(n => db.collection("pointages").where("niv", "==", n).onSnapshot(s => { s.docs.forEach(d => { if (!pending[d.id]) P[d.id] = migP(d.data()); }); s.docChanges().forEach(c => { if (c.type === "removed") delete P[c.doc.id]; }); soon(); }, onErr));
   db.collection("reserves").orderBy("at", "desc").limit(1000).onSnapshot(s => { RES = pendRes.map(x => ({...x, photoUrl: x.photoData || ""})).concat(s.docs.map(d => ({...d.data(), id: d.id}))); soon(); }, onErr);
   flush();
+  // Mise à jour unique du R+1 (éclairage, prises, BAES à 100 % ; contrôle d'accès à 90 %) : une fois par navigateur, sans toucher aux autres niveaux.
+  const MIG = "mig-r1-100-acc90-v1";
+  if (canWrite && !localStorage.getItem(MIG)) {
+    await new Promise(r => setTimeout(r, 4000));
+    if (Object.keys(P).length) {
+      await all100(0, "Éclairage", 100, true);
+      await all100(1, "Prises de courant", 100, true);
+      await all100(2, "BAES", 100, true);
+      await all100(14, "Contrôle d'accès", 90, true);
+      localStorage.setItem(MIG, new Date().toISOString());
+      renderAll();
+    }
+  }
 })();
 </script>
 
