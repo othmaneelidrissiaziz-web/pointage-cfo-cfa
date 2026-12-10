@@ -270,7 +270,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
   <section id="v-exp" hidden>
     <div class="grid2">
       <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 09/12/2026 · 19 systèmes (DALI et GTC ajoutés ; Horloge et VDS séparés ; baby tracking, télédistribution, file d'attente) · onglet Mise en service</p><button id="signout" type="button">Se déconnecter</button></div>
-      <div class="card"><h3>Systèmes à 100 % · R+1</h3><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <p class="meta" id="eclmsg"></p></div>
+      <div class="card"><h3>Systèmes à 100 % · R+1</h3><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <button class="primary" id="bae1">BAES du R+1 à 100 %</button> <p class="meta" id="eclmsg"></p></div>
       <div class="card"><h3>Classeur Excel à jour</h3>
         <p>L'application fabrique ici, dans le navigateur, le classeur RAF CFO/CFA complet (Synthèse, Suivi Room by Room, RAF Quantités, Paramètres) rempli avec tous les pointages de l'équipe. Aucun ordinateur intermédiaire : enregistrez le fichier ou déposez-le dans OneDrive / SharePoint à la place de l'ancien. Les % se recalculent à l'ouverture dans Excel.</p>
         <button class="primary" id="toxl2">Télécharger le classeur Excel à jour</button>
@@ -746,6 +746,7 @@ async function all100(sysIdx, label) {
 }
 $("#ecl1").onclick = () => all100(0, "Éclairage");
 $("#pri1").onclick = () => all100(1, "Prises de courant");
+$("#bae1").onclick = () => all100(2, "BAES");
 // ---------- Excel de mise en service (CFA) ----------
 const xcol = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 const xcell = (ref, v, s, f) => {
