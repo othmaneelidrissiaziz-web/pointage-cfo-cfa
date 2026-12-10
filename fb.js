@@ -15,7 +15,7 @@ const errCode = e => (e && e.code === "permission-denied") ? Object.assign(new E
 const soft = p => Promise.race([p.catch(e => { throw errCode(e); }), new Promise(r => setTimeout(r, 2500))]);
 
 function wrapQuery(q) {
-  return { onSnapshot: (cb, onErr) => onSnapshot(q, s => cb({ docs: s.docs, docChanges: () => s.docChanges() }), e => onErr && onErr(e)) };
+  return { onSnapshot: (cb, onErr) => onSnapshot(q, { includeMetadataChanges: true }, s => cb({ docs: s.docs, docChanges: () => s.docChanges(), fromCache: !!(s.metadata && s.metadata.fromCache) }), e => onErr && onErr(e)) };
 }
 function coll(name) {
   const c = collection(fs, name);

@@ -316,6 +316,7 @@ const BY = Object.fromEntries(ROOMS.map(r => [r.code, r]));
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pc = x => x === "" || x == null ? "–" : Math.round(x * 100) + " %";
+const SRV = new Set(); // niveaux chargés depuis le serveur (pas seulement le cache)
 let db = null, user = null, assets = null, downloads = null, me = null, canWrite = true;
 let P = {};      // pointages : code -> doc
 let RES = [];    // réserves
@@ -736,6 +737,7 @@ function renderMS() {
 async function all100(sysIdx, label, pct = 100, silent = false) {
   const msg = $("#eclmsg"), val = pct / 100;
   if (!canWrite) { msg.textContent = "Accès en lecture seule."; return; }
+  if (SRV.size < 4) { msg.textContent = "Données pas encore chargées depuis le serveur : réessayez dans quelques secondes (connexion internet nécessaire)."; return; }
   const rooms = ROOMS.filter(r => r.niv === 1 && vals(r)[sysIdx] !== "NA" && vals(r)[sysIdx] !== val);
   if (!rooms.length) { if (!silent) msg.textContent = `${label} : tous les locaux du R+1 sont déjà à ${pct} % (ou N/A).`; return; }
   if (!silent && !confirm(`Mettre ${label} à ${pct} % pour ${rooms.length} locaux du R+1 ?`)) return;
@@ -972,35 +974,9 @@ svcOptions($("#svc"), 0, true); renderList(); setSync(); requestAnimationFrame((
   if (user) { try { me = await user.id(); const w = await user.can("data.write"); if (w === false) canWrite = false; } catch (e) {} }
   setSync(); if (!db) { canWrite = false; renderAll(); return; }
   const onErr = e => { $("#sync").className = "pill bad"; $("#sync").textContent = "Synchronisation interrompue · rechargez la page"; };
-  [1, 2, 3, 4].forEach(n => db.collection("pointages").where("niv", "==", n).onSnapshot(s => { s.docs.forEach(d => { if (!pending[d.id]) P[d.id] = migP(d.data()); }); s.docChanges().forEach(c => { if (c.type === "removed") delete P[c.doc.id]; }); soon(); }, onErr));
+  [1, 2, 3, 4].forEach(n => db.collection("pointages").where("niv", "==", n).onSnapshot(s => { if (!s.fromCache) SRV.add(n); s.docs.forEach(d => { if (!pending[d.id]) P[d.id] = migP(d.data()); }); s.docChanges().forEach(c => { if (c.type === "removed") delete P[c.doc.id]; }); soon(); }, onErr));
   db.collection("reserves").orderBy("at", "desc").limit(1000).onSnapshot(s => { RES = pendRes.map(x => ({...x, photoUrl: x.photoData || ""})).concat(s.docs.map(d => ({...d.data(), id: d.id}))); soon(); }, onErr);
   flush();
-  // Mise à jour unique du R+1 (éclairage, prises, BAES, volets roulants à 100 % ; contrôle d'accès à 90 %) : une fois par navigateur, sans toucher aux autres niveaux.
-  const MIG = "mig-r1-100-acc90-v2";
-  if (canWrite && !localStorage.getItem(MIG)) {
-    await new Promise(r => setTimeout(r, 4000));
-    if (Object.keys(P).length) {
-      await all100(0, "Éclairage", 100, true);
-      await all100(1, "Prises de courant", 100, true);
-      await all100(2, "BAES", 100, true);
-      await all100(3, "Volets roulants", 100, true);
-      await all100(14, "Contrôle d'accès", 90, true);
-      // on ne marque comme fait que si tous les locaux R+1 concernés ont bien la valeur (sinon nouvelle tentative au prochain chargement)
-      const ok = ROOMS.filter(r => r.niv === 1).every(r => { const v = vals(r); return [[0, 1], [1, 1], [2, 1], [3, 1], [14, 0.9]].every(([k, t]) => v[k] === "NA" || v[k] === t); });
-      if (ok) localStorage.setItem(MIG, new Date().toISOString());
-      renderAll();
-    }
-  }
-  // Mise à jour unique du R+1 : détection incendie (SSI) à 100 %, sans cocher la mise en service (MES inchangée).
-  const MIG2 = "mig-r1-ssi100-v1";
-  if (canWrite && !localStorage.getItem(MIG2)) {
-    await new Promise(r => setTimeout(r, 4000));
-    if (Object.keys(P).length) {
-      await all100(9, "Incendie (SSI)", 100, true);
-      if (ROOMS.filter(r => r.niv === 1).every(r => { const x = vals(r)[9]; return x === "NA" || x === 1; })) localStorage.setItem(MIG2, new Date().toISOString());
-      renderAll();
-    }
-  }
 })();
 </script>
 
