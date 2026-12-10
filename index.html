@@ -270,7 +270,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
   <section id="v-exp" hidden>
     <div class="grid2">
       <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 09/12/2026 · 19 systèmes (DALI et GTC ajoutés ; Horloge et VDS séparés ; baby tracking, télédistribution, file d'attente) · onglet Mise en service</p><button id="signout" type="button">Se déconnecter</button></div>
-      <div class="card"><h3>Systèmes à 100 % · R+1</h3><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <button class="primary" id="bae1">BAES du R+1 à 100 %</button> <p class="meta" id="eclmsg"></p></div>
+      <div class="card"><h3>Systèmes à 100 % · R+1</h3><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <button class="primary" id="bae1">BAES du R+1 à 100 %</button> <button class="primary" id="acc90">Contrôle d'accès du R+1 à 90 %</button> <p class="meta" id="eclmsg"></p></div>
       <div class="card"><h3>Classeur Excel à jour</h3>
         <p>L'application fabrique ici, dans le navigateur, le classeur RAF CFO/CFA complet (Synthèse, Suivi Room by Room, RAF Quantités, Paramètres) rempli avec tous les pointages de l'équipe. Aucun ordinateur intermédiaire : enregistrez le fichier ou déposez-le dans OneDrive / SharePoint à la place de l'ancien. Les % se recalculent à l'ouverture dans Excel.</p>
         <button class="primary" id="toxl2">Télécharger le classeur Excel à jour</button>
@@ -726,27 +726,28 @@ function renderMS() {
 
 
 // ---------- systèmes mis à 100 % pour le R+1 ----------
-async function all100(sysIdx, label) {
-  const msg = $("#eclmsg");
+async function all100(sysIdx, label, pct = 100) {
+  const msg = $("#eclmsg"), val = pct / 100;
   if (!canWrite) { msg.textContent = "Accès en lecture seule."; return; }
-  const rooms = ROOMS.filter(r => r.niv === 1 && vals(r)[sysIdx] !== "NA" && vals(r)[sysIdx] !== 1);
-  if (!rooms.length) { msg.textContent = `${label} : tous les locaux du R+1 sont déjà à 100 % (ou N/A).`; return; }
-  if (!confirm(`Mettre ${label} à 100 % pour ${rooms.length} locaux du R+1 ?`)) return;
-  const at = new Date().toISOString(), tag = `${label} 100 % (R+1)`;
+  const rooms = ROOMS.filter(r => r.niv === 1 && vals(r)[sysIdx] !== "NA" && vals(r)[sysIdx] !== val);
+  if (!rooms.length) { msg.textContent = `${label} : tous les locaux du R+1 sont déjà à ${pct} % (ou N/A).`; return; }
+  if (!confirm(`Mettre ${label} à ${pct} % pour ${rooms.length} locaux du R+1 ?`)) return;
+  const at = new Date().toISOString(), tag = `${label} ${pct} % (R+1)`;
   rooms.forEach(r => {
-    const prev = P[r.code] || {}, mes = mesOf(r.code), v = vals(r).slice(); v[sysIdx] = 1;
+    const prev = P[r.code] || {}, mes = mesOf(r.code), v = vals(r).slice(); v[sysIdx] = val;
     const body = {code: r.code, niv: r.niv, v, ver: 3, mes, note: prev.note || "", by: me, at,
       h: (prev.h || []).concat([{at, by: me, t: tag}]).slice(-20)};
     P[r.code] = body; pending[r.code] = body;
   });
   persistPending(); touchLocal(); renderAll();
-  msg.textContent = `${rooms.length} locaux : ${label} mis à 100 %. Envoi en cours…`;
+  msg.textContent = `${rooms.length} locaux : ${label} mis à ${pct} %. Envoi en cours…`;
   await flush();
-  msg.textContent = `${rooms.length} locaux : ${label} mis à 100 % ${Object.keys(pending).length ? "(gardés sur ce téléphone, envoi à la reconnexion)" : "et enregistrés"}.`;
+  msg.textContent = `${rooms.length} locaux : ${label} mis à ${pct} % ${Object.keys(pending).length ? "(gardés sur ce téléphone, envoi à la reconnexion)" : "et enregistrés"}.`;
 }
 $("#ecl1").onclick = () => all100(0, "Éclairage");
 $("#pri1").onclick = () => all100(1, "Prises de courant");
 $("#bae1").onclick = () => all100(2, "BAES");
+$("#acc90").onclick = () => all100(14, "Contrôle d'accès", 90);
 // ---------- Excel de mise en service (CFA) ----------
 const xcol = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 const xcell = (ref, v, s, f) => {
