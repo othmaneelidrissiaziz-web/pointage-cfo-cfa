@@ -980,7 +980,7 @@ svcOptions($("#svc"), 0, true); renderList(); setSync(); requestAnimationFrame((
   flush();
   // Remise à 100 % du R+1 (éclairage, prises, BAES, volets roulants) : une fois par appareil,
   // uniquement quand les 4 niveaux sont chargés depuis le serveur ; aucun autre système n'est touché.
-  const MIG = "fix-r1-ecl-pri-baes-vol-v1";
+  const MIG = "fix-r1-ecl-pri-baes-vol-v2";
   if (canWrite && !localStorage.getItem(MIG)) {
     for (let i = 0; i < 120 && SRV.size < 4; i++) await new Promise(r => setTimeout(r, 1000));
     if (SRV.size === 4) {
