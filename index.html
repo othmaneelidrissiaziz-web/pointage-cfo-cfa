@@ -344,11 +344,13 @@ function migP(d) { if (!d || d.ver === 3) return d; const o = {...d, ver: 3}; le
   o.v = insAt5(v, 0); o.mes = insAt5(m, false); return o; }
 for (const k of Object.keys(pending)) pending[k] = migP(pending[k]);
 
-function base(r) { return SYS.map((_, k) => (r.mask >> k) & 1 ? "NA" : 0); }
+// Systèmes non concernés partout (N/A forcé sur tous les locaux, tous niveaux) : GTL
+const FORCE_NA = new Set([4]);
+function base(r) { return SYS.map((_, k) => FORCE_NA.has(k) || (r.mask >> k) & 1 ? "NA" : 0); }
 function mesOf(code) { const d = P[code]; return SYS.map((_, k) => !!(d && d.mes && d.mes[k])); }
 function mesText(prev, next) { const o = []; for (let k = NC; k < SYS.length; k++) if (!!prev[k] !== !!next[k]) o.push(`MES ${SYS[k]} ${next[k] ? "oui" : "non"}`); return o.join(", "); }
 function isDirty() { return cur.v.some((y, i) => y !== cur.orig[i]) || cur.note !== ((P[cur.code] || {}).note || "") || cur.mes.some((y, i) => y !== cur.origMes[i]); }
-function vals(r) { const d = P[r.code]; const b = base(r); if (!d || !d.v) return b; return b.map((x, k) => d.v[k] !== undefined ? d.v[k] : x); }
+function vals(r) { const d = P[r.code]; const b = base(r); if (!d || !d.v) return b; return b.map((x, k) => FORCE_NA.has(k) ? "NA" : d.v[k] !== undefined ? d.v[k] : x); }
 function lot(v, a, b) { let num = 0, den = 0; for (let k = a; k < b; k++) { if (v[k] === "NA") continue; num += v[k] * W[k]; den += W[k]; } return den ? num / den : ""; }
 function calc(v) { const c = lot(v, 0, NC), f = lot(v, NC, SYS.length); const g = c === "" ? f : f === "" ? c : c * SPLIT[0] + f * SPLIT[1]; return {c, f, g}; }
 function openRes(code) { return RES.filter(x => x.code === code && x.statut === "Ouverte").length; }
@@ -408,6 +410,7 @@ $("#xl").addEventListener("click", e => {
   const td = e.target.closest("td.v"); if (!td) return;
   const code = td.parentElement.dataset.code, k = +td.dataset.k;
   if (!canWrite || !db) { closePick(); return openRoom(code); }
+  if (FORCE_NA.has(k)) { closePick(); toast(`${SYS[k]} : système non concerné (N/A sur tous les locaux)`); return; }
   closePick(); const v = vals(BY[code])[k];
   pick = document.createElement("div"); pick.className = "pick " + (k < NC ? "c" : "a");
   pick.innerHTML = `<b>N° ${BY[code].n} · ${esc(code)} · ${esc(SYS[k])}</b><div class="opts">${VALS.map(x => `<button data-x="${x}" class="${x === "NA" ? "na" : ""}" aria-pressed="${x === v}">${x === "NA" ? "N/A" : Math.round(x * 100) + " %"}</button>`).join("")}</div>`;
@@ -482,7 +485,7 @@ function closeRoom() {
 function sysRow(k) {
   const v = cur.v[k], ch = v !== cur.orig[k];
   return `<div class="sys${ch ? " changed" : ""}"><div class="n">${esc(SYS[k])}<em>poids ${Math.round(W[k] * 100)} %</em></div>
-   <div class="opts" role="group" aria-label="${esc(SYS[k])}">${VALS.map(x => `<button data-k="${k}" data-x="${x}" class="${x === "NA" ? "na" : ""}" aria-pressed="${x === v}" ${canWrite ? "" : "disabled"}>${x === "NA" ? "N/A" : Math.round(x * 100)}</button>`).join("")}</div></div>`;
+   <div class="opts" role="group" aria-label="${esc(SYS[k])}">${VALS.map(x => `<button data-k="${k}" data-x="${x}" class="${x === "NA" ? "na" : ""}" aria-pressed="${x === v}" ${canWrite && !FORCE_NA.has(k) ? "" : "disabled"}>${x === "NA" ? "N/A" : Math.round(x * 100)}</button>`).join("")}</div></div>`;
 }
 function mesRow(k) {
   if (k < NC) return "";
