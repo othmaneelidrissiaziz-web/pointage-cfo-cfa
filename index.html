@@ -269,7 +269,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
 
   <section id="v-exp" hidden>
     <div class="grid2">
-      <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 10/12/2026 17h30 (v563) · 19 systèmes (DALI et GTC ajoutés ; Horloge et VDS séparés ; baby tracking, télédistribution, file d'attente) · onglet Mise en service</p><button id="signout" type="button">Se déconnecter</button></div>
+      <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 10/12/2026 17h30 (v564) · 19 systèmes (DALI et GTC ajoutés ; Horloge et VDS séparés ; baby tracking, télédistribution, file d'attente) · onglet Mise en service</p><button id="signout" type="button">Se déconnecter</button></div>
       <div class="card"><h3>Systèmes à 100 % · R+1</h3><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <button class="primary" id="bae1">BAES du R+1 à 100 %</button> <button class="primary" id="vol1">Volets roulants du R+1 à 100 %</button> <button class="primary" id="dali90">DALI du R+1 à 90 %</button> <button class="primary" id="rj1">Prises RJ45 du R+1 à 100 %</button> <button class="primary" id="ssi1">Incendie (SSI) du R+1 à 100 %</button> <button class="primary" id="acc90">Contrôle d'accès du R+1 à 90 %</button> <p class="meta" id="eclmsg"></p></div>
       <div class="card"><h3>Classeur Excel à jour</h3>
         <p>L'application fabrique ici, dans le navigateur, le classeur RAF CFO/CFA complet (Synthèse, Suivi Room by Room, RAF Quantités, Paramètres) rempli avec tous les pointages de l'équipe. Aucun ordinateur intermédiaire : enregistrez le fichier ou déposez-le dans OneDrive / SharePoint à la place de l'ancien. Les % se recalculent à l'ouverture dans Excel.</p>
@@ -984,7 +984,7 @@ svcOptions($("#svc"), 0, true); renderList(); setSync(); requestAnimationFrame((
   // seul le système indiqué change (autres systèmes, MES et autres niveaux intacts). L'état s'affiche à l'écran.
   const FIX = [
     ["fix-r1-ecl-pri-baes-vol-v2", [[0, "Éclairage", 100], [1, "Prises de courant", 100], [2, "BAES", 100], [3, "Volets roulants", 100]]],
-    ["fix-r1-dali90-v1", [[5, "DALI", 90]]],
+    ["fix-r1-dali90-v2", [[5, "DALI", 90]]],
     ["fix-r1-rj45-100-v1", [[6, "Prises RJ45", 100]]],
   ].filter(([key]) => !localStorage.getItem(key));
   if (canWrite && FIX.length) {
