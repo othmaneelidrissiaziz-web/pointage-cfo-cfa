@@ -270,7 +270,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
   <section id="v-exp" hidden>
     <div class="grid2">
       <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 09/12/2026 · 19 systèmes (DALI et GTC ajoutés ; Horloge et VDS séparés ; baby tracking, télédistribution, file d'attente) · onglet Mise en service</p><button id="signout" type="button">Se déconnecter</button></div>
-      <div class="card"><h3>Systèmes à 100 % · R+1</h3><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <button class="primary" id="bae1">BAES du R+1 à 100 %</button> <button class="primary" id="vol1">Volets roulants du R+1 à 100 %</button> <button class="primary" id="rj1">Prises RJ45 du R+1 à 100 %</button> <button class="primary" id="ssi1">Incendie (SSI) du R+1 à 100 %</button> <button class="primary" id="acc90">Contrôle d'accès du R+1 à 90 %</button> <p class="meta" id="eclmsg"></p></div>
+      <div class="card"><h3>Systèmes à 100 % · R+1</h3><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <button class="primary" id="bae1">BAES du R+1 à 100 %</button> <button class="primary" id="vol1">Volets roulants du R+1 à 100 %</button> <button class="primary" id="dali90">DALI du R+1 à 90 %</button> <button class="primary" id="rj1">Prises RJ45 du R+1 à 100 %</button> <button class="primary" id="ssi1">Incendie (SSI) du R+1 à 100 %</button> <button class="primary" id="acc90">Contrôle d'accès du R+1 à 90 %</button> <p class="meta" id="eclmsg"></p></div>
       <div class="card"><h3>Classeur Excel à jour</h3>
         <p>L'application fabrique ici, dans le navigateur, le classeur RAF CFO/CFA complet (Synthèse, Suivi Room by Room, RAF Quantités, Paramètres) rempli avec tous les pointages de l'équipe. Aucun ordinateur intermédiaire : enregistrez le fichier ou déposez-le dans OneDrive / SharePoint à la place de l'ancien. Les % se recalculent à l'ouverture dans Excel.</p>
         <button class="primary" id="toxl2">Télécharger le classeur Excel à jour</button>
@@ -758,6 +758,7 @@ $("#ecl1").onclick = () => all100(0, "Éclairage");
 $("#pri1").onclick = () => all100(1, "Prises de courant");
 $("#bae1").onclick = () => all100(2, "BAES");
 $("#vol1").onclick = () => all100(3, "Volets roulants");
+$("#dali90").onclick = () => all100(5, "DALI", 90);
 $("#rj1").onclick = () => all100(6, "Prises RJ45");
 $("#ssi1").onclick = () => all100(9, "Incendie (SSI)");
 $("#acc90").onclick = () => all100(14, "Contrôle d'accès", 90);
@@ -987,6 +988,17 @@ svcOptions($("#svc"), 0, true); renderList(); setSync(); requestAnimationFrame((
       await new Promise(r => setTimeout(r, 1500));
       for (const [k, l] of [[0, "Éclairage"], [1, "Prises de courant"], [2, "BAES"], [3, "Volets roulants"]]) await all100(k, l, 100, true);
       if (ROOMS.filter(r => r.niv === 1).every(r => { const v = vals(r); return [0, 1, 2, 3].every(k => v[k] === "NA" || v[k] === 1); })) localStorage.setItem(MIG, new Date().toISOString());
+      renderAll();
+    }
+  }
+  // DALI du R+1 à 90 % (les locaux N/A, dont la zone Sud, restent N/A) : une fois par appareil, après chargement complet.
+  const MIG4 = "fix-r1-dali90-v1";
+  if (canWrite && !localStorage.getItem(MIG4)) {
+    for (let i = 0; i < 120 && SRV.size < 4; i++) await new Promise(r => setTimeout(r, 1000));
+    if (SRV.size === 4) {
+      await new Promise(r => setTimeout(r, 1500));
+      await all100(5, "DALI", 90, true);
+      if (ROOMS.filter(r => r.niv === 1).every(r => { const x = vals(r)[5]; return x === "NA" || x === 0.9; })) localStorage.setItem(MIG4, new Date().toISOString());
       renderAll();
     }
   }
