@@ -346,8 +346,8 @@ function migP(d) { if (!d || d.ver === 3) return d; const o = {...d, ver: 3}; le
 for (const k of Object.keys(pending)) pending[k] = migP(pending[k]);
 
 // N/A par défaut, modifiable local par local (la saisie enregistre l'index du système dans le champ un[]) :
-//  - GTL (4) sur tous les locaux ; - DALI (5) sur le R+1 zone Sud
-const forced = (r, k) => k === 4 || (k === 5 && r.niv === 1 && r.z === 1);
+//  - GTL (4) sur tous les locaux ; - DALI (5) sur le R+1 zone Sud ; - VDS / caméras (8) sur le R+1
+const forced = (r, k) => k === 4 || (k === 5 && r.niv === 1 && r.z === 1) || (k === 8 && r.niv === 1);
 const unl = (d, k) => !!d && ((k === 4 && d.gtl) || (d.un || []).includes(k));
 function withUn(body, prev, r, ks) { const u = new Set(prev.un || []); if (prev.gtl) u.add(4); ks.forEach(k => { if (forced(r, k)) u.add(k); }); if (u.size) body.un = [...u]; return body; }
 function base(r) { return SYS.map((_, k) => forced(r, k) || (r.mask >> k) & 1 ? "NA" : 0); }
