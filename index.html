@@ -344,13 +344,16 @@ function migP(d) { if (!d || d.ver === 3) return d; const o = {...d, ver: 3}; le
   o.v = insAt5(v, 0); o.mes = insAt5(m, false); return o; }
 for (const k of Object.keys(pending)) pending[k] = migP(pending[k]);
 
-// GTL : N/A par défaut sur tous les locaux ; redevient modifiable local par local (champ gtl:true enregistré dès qu'on la saisit)
-const FORCE_NA = new Set([4]);
-function base(r) { return SYS.map((_, k) => FORCE_NA.has(k) || (r.mask >> k) & 1 ? "NA" : 0); }
+// N/A par défaut, modifiable local par local (la saisie enregistre l'index du système dans le champ un[]) :
+//  - GTL (4) sur tous les locaux ; - DALI (5) sur le R+1 zone Sud
+const forced = (r, k) => k === 4 || (k === 5 && r.niv === 1 && r.z === 1);
+const unl = (d, k) => !!d && ((k === 4 && d.gtl) || (d.un || []).includes(k));
+function withUn(body, prev, r, ks) { const u = new Set(prev.un || []); if (prev.gtl) u.add(4); ks.forEach(k => { if (forced(r, k)) u.add(k); }); if (u.size) body.un = [...u]; return body; }
+function base(r) { return SYS.map((_, k) => forced(r, k) || (r.mask >> k) & 1 ? "NA" : 0); }
 function mesOf(code) { const d = P[code]; return SYS.map((_, k) => !!(d && d.mes && d.mes[k])); }
 function mesText(prev, next) { const o = []; for (let k = NC; k < SYS.length; k++) if (!!prev[k] !== !!next[k]) o.push(`MES ${SYS[k]} ${next[k] ? "oui" : "non"}`); return o.join(", "); }
 function isDirty() { return cur.v.some((y, i) => y !== cur.orig[i]) || cur.note !== ((P[cur.code] || {}).note || "") || cur.mes.some((y, i) => y !== cur.origMes[i]); }
-function vals(r) { const d = P[r.code]; const b = base(r); if (!d || !d.v) return b; return b.map((x, k) => FORCE_NA.has(k) && !d.gtl ? "NA" : d.v[k] !== undefined ? d.v[k] : x); }
+function vals(r) { const d = P[r.code]; const b = base(r); if (!d || !d.v) return b; return b.map((x, k) => forced(r, k) && !unl(d, k) ? "NA" : d.v[k] !== undefined ? d.v[k] : x); }
 function lot(v, a, b) { let num = 0, den = 0; for (let k = a; k < b; k++) { if (v[k] === "NA") continue; num += v[k] * W[k]; den += W[k]; } return den ? num / den : ""; }
 function calc(v) { const c = lot(v, 0, NC), f = lot(v, NC, SYS.length); const g = c === "" ? f : f === "" ? c : c * SPLIT[0] + f * SPLIT[1]; return {c, f, g}; }
 function openRes(code) { return RES.filter(x => x.code === code && x.statut === "Ouverte").length; }
@@ -427,7 +430,7 @@ async function quickSet(code, k, x) {
   const v = prevV.slice(); v[k] = x; const prev = P[code] || {};
   const h = (prev.h || []).concat([{at: new Date().toISOString(), by: me, t: changeText(prevV, v)}]).slice(-20);
   const body = {code, niv: r.niv, v, ver: 3, mes: prev.mes || [], note: prev.note || "", by: me, at: new Date().toISOString(), h};
-  if (prev.gtl || FORCE_NA.has(k)) body.gtl = true;
+  withUn(body, prev, r, [k]);
   P[code] = body; pending[code] = body; persistPending(); touchLocal(); renderList();
   await flush(); toast(pending[code] ? `N° ${r.n} gardé sur ce téléphone, envoi à la reconnexion` : `N° ${r.n} · ${SYS[k]} : ${cellv(x)}`);
 }
@@ -557,7 +560,7 @@ async function saveRoom() {
   const tx = [vt, mesText(cur.origMes, cur.mes)].filter(Boolean).join(", ") || "observation";
   const h = (prev.h || []).concat([{at: new Date().toISOString(), by: me, t: tx}]).slice(-20);
   const body = {code: r.code, niv: r.niv, v: cur.v.slice(), ver: 3, mes: cur.mes.slice(), note: cur.note, by: me, at: new Date().toISOString(), h};
-  if (prev.gtl || [...FORCE_NA].some(k => cur.v[k] !== cur.orig[k])) body.gtl = true;
+  withUn(body, prev, r, cur.v.map((x, k) => x !== cur.orig[k] ? k : -1).filter(k => k >= 0));
   P[r.code] = body; pending[r.code] = body; persistPending(); touchLocal();
   cur.orig = cur.v.slice(); cur.origMes = cur.mes.slice(); cur.dirty = false; keepScroll(renderSheet);
   await flush(); toast(pending[r.code] ? "Pointage gardé sur ce téléphone, envoi à la reconnexion" : "Pointage enregistré");
@@ -741,7 +744,7 @@ async function all100(sysIdx, label, pct = 100, silent = false) {
     const prev = P[r.code] || {}, mes = mesOf(r.code), v = vals(r).slice(); v[sysIdx] = val;
     const body = {code: r.code, niv: r.niv, v, ver: 3, mes, note: prev.note || "", by: me, at,
       h: (prev.h || []).concat([{at, by: me, t: tag}]).slice(-20)};
-    if (prev.gtl) body.gtl = true;
+    withUn(body, prev, r, []);
     P[r.code] = body; pending[r.code] = body;
   });
   persistPending(); touchLocal(); renderAll();
