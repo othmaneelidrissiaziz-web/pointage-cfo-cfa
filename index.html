@@ -269,8 +269,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
 
   <section id="v-exp" hidden>
     <div class="grid2">
-      <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 10/12/2026 17h30 (v566) · 19 systèmes (DALI et GTC ajoutés ; Horloge et VDS séparés ; baby tracking, télédistribution, file d'attente) · onglet Mise en service</p><button id="signout" type="button">Se déconnecter</button></div>
-      <div class="card"><h3>Systèmes à 100 % · R+1</h3><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <button class="primary" id="bae1">BAES du R+1 à 100 %</button> <button class="primary" id="vol1">Volets roulants du R+1 à 100 %</button> <button class="primary" id="dali90">DALI du R+1 à 90 %</button> <button class="primary" id="rj1">Prises RJ45 du R+1 à 100 %</button> <button class="primary" id="ssi1">Incendie (SSI) du R+1 à 100 %</button> <button class="primary" id="acc90">Contrôle d'accès du R+1 à 90 %</button> <p class="meta" id="eclmsg"></p></div>
+      <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 09/12/2026 · 19 systèmes (DALI et GTC ajoutés ; Horloge et VDS séparés ; baby tracking, télédistribution, file d'attente) · onglet Mise en service</p><button id="signout" type="button">Se déconnecter</button></div>
+      <div class="card"><h3>Systèmes à 100 % · R+1</h3><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <button class="primary" id="bae1">BAES du R+1 à 100 %</button> <button class="primary" id="vol1">Volets roulants du R+1 à 100 %</button> <button class="primary" id="ssi1">Incendie (SSI) du R+1 à 100 %</button> <button class="primary" id="acc90">Contrôle d'accès du R+1 à 90 %</button> <p class="meta" id="eclmsg"></p></div>
       <div class="card"><h3>Classeur Excel à jour</h3>
         <p>L'application fabrique ici, dans le navigateur, le classeur RAF CFO/CFA complet (Synthèse, Suivi Room by Room, RAF Quantités, Paramètres) rempli avec tous les pointages de l'équipe. Aucun ordinateur intermédiaire : enregistrez le fichier ou déposez-le dans OneDrive / SharePoint à la place de l'ancien. Les % se recalculent à l'ouverture dans Excel.</p>
         <button class="primary" id="toxl2">Télécharger le classeur Excel à jour</button>
@@ -739,7 +739,7 @@ async function all100(sysIdx, label, pct = 100, silent = false) {
   if (!canWrite) { msg.textContent = "Accès en lecture seule."; return; }
   if (SRV.size < 4) { msg.textContent = "Données pas encore chargées depuis le serveur : réessayez dans quelques secondes (connexion internet nécessaire)."; return; }
   const rooms = ROOMS.filter(r => r.niv === 1 && vals(r)[sysIdx] !== "NA" && vals(r)[sysIdx] !== val);
-  if (!rooms.length) { if (!silent) msg.textContent = `${label} : tous les locaux du R+1 sont déjà à ${pct} % (ou N/A).`; return 0; }
+  if (!rooms.length) { if (!silent) msg.textContent = `${label} : tous les locaux du R+1 sont déjà à ${pct} % (ou N/A).`; return; }
   if (!silent && !confirm(`Mettre ${label} à ${pct} % pour ${rooms.length} locaux du R+1 ?`)) return;
   const at = new Date().toISOString(), tag = `${label} ${pct} % (R+1)`;
   rooms.forEach(r => {
@@ -753,14 +753,11 @@ async function all100(sysIdx, label, pct = 100, silent = false) {
   msg.textContent = `${rooms.length} locaux : ${label} mis à ${pct} %. Envoi en cours…`;
   await flush();
   msg.textContent = `${rooms.length} locaux : ${label} mis à ${pct} % ${Object.keys(pending).length ? "(gardés sur ce téléphone, envoi à la reconnexion)" : "et enregistrés"}.`;
-  return rooms.length;
 }
 $("#ecl1").onclick = () => all100(0, "Éclairage");
 $("#pri1").onclick = () => all100(1, "Prises de courant");
 $("#bae1").onclick = () => all100(2, "BAES");
 $("#vol1").onclick = () => all100(3, "Volets roulants");
-$("#dali90").onclick = () => all100(5, "DALI", 90);
-$("#rj1").onclick = () => all100(6, "Prises RJ45");
 $("#ssi1").onclick = () => all100(9, "Incendie (SSI)");
 $("#acc90").onclick = () => all100(14, "Contrôle d'accès", 90);
 // ---------- Excel de mise en service (CFA) ----------
@@ -980,6 +977,18 @@ svcOptions($("#svc"), 0, true); renderList(); setSync(); requestAnimationFrame((
   [1, 2, 3, 4].forEach(n => db.collection("pointages").where("niv", "==", n).onSnapshot(s => { if (!s.fromCache) SRV.add(n); s.docs.forEach(d => { if (!pending[d.id]) P[d.id] = migP(d.data()); }); s.docChanges().forEach(c => { if (c.type === "removed") delete P[c.doc.id]; }); soon(); }, onErr));
   db.collection("reserves").orderBy("at", "desc").limit(1000).onSnapshot(s => { RES = pendRes.map(x => ({...x, photoUrl: x.photoData || ""})).concat(s.docs.map(d => ({...d.data(), id: d.id}))); soon(); }, onErr);
   flush();
+  // Remise à 100 % du R+1 (éclairage, prises, BAES, volets roulants) : une fois par appareil,
+  // uniquement quand les 4 niveaux sont chargés depuis le serveur ; aucun autre système n'est touché.
+  const MIG = "fix-r1-ecl-pri-baes-vol-v1";
+  if (canWrite && !localStorage.getItem(MIG)) {
+    for (let i = 0; i < 120 && SRV.size < 4; i++) await new Promise(r => setTimeout(r, 1000));
+    if (SRV.size === 4) {
+      await new Promise(r => setTimeout(r, 1500));
+      for (const [k, l] of [[0, "Éclairage"], [1, "Prises de courant"], [2, "BAES"], [3, "Volets roulants"]]) await all100(k, l, 100, true);
+      if (ROOMS.filter(r => r.niv === 1).every(r => { const v = vals(r); return [0, 1, 2, 3].every(k => v[k] === "NA" || v[k] === 1); })) localStorage.setItem(MIG, new Date().toISOString());
+      renderAll();
+    }
+  }
 })();
 </script>
 
