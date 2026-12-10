@@ -270,7 +270,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
   <section id="v-exp" hidden>
     <div class="grid2">
       <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 09/12/2026 · 19 systèmes (DALI et GTC ajoutés ; Horloge et VDS séparés ; baby tracking, télédistribution, file d'attente) · onglet Mise en service</p><button id="signout" type="button">Se déconnecter</button></div>
-      <div class="card"><h3>Systèmes à 100 % · R+1</h3><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <button class="primary" id="bae1">BAES du R+1 à 100 %</button> <button class="primary" id="vol1">Volets roulants du R+1 à 100 %</button> <button class="primary" id="acc90">Contrôle d'accès du R+1 à 90 %</button> <p class="meta" id="eclmsg"></p></div>
+      <div class="card"><h3>Systèmes à 100 % · R+1</h3><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <button class="primary" id="bae1">BAES du R+1 à 100 %</button> <button class="primary" id="vol1">Volets roulants du R+1 à 100 %</button> <button class="primary" id="ssi1">Incendie (SSI) du R+1 à 100 %</button> <button class="primary" id="acc90">Contrôle d'accès du R+1 à 90 %</button> <p class="meta" id="eclmsg"></p></div>
       <div class="card"><h3>Classeur Excel à jour</h3>
         <p>L'application fabrique ici, dans le navigateur, le classeur RAF CFO/CFA complet (Synthèse, Suivi Room by Room, RAF Quantités, Paramètres) rempli avec tous les pointages de l'équipe. Aucun ordinateur intermédiaire : enregistrez le fichier ou déposez-le dans OneDrive / SharePoint à la place de l'ancien. Les % se recalculent à l'ouverture dans Excel.</p>
         <button class="primary" id="toxl2">Télécharger le classeur Excel à jour</button>
@@ -756,6 +756,7 @@ $("#ecl1").onclick = () => all100(0, "Éclairage");
 $("#pri1").onclick = () => all100(1, "Prises de courant");
 $("#bae1").onclick = () => all100(2, "BAES");
 $("#vol1").onclick = () => all100(3, "Volets roulants");
+$("#ssi1").onclick = () => all100(9, "Incendie (SSI)");
 $("#acc90").onclick = () => all100(14, "Contrôle d'accès", 90);
 // ---------- Excel de mise en service (CFA) ----------
 const xcol = i => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
@@ -987,6 +988,16 @@ svcOptions($("#svc"), 0, true); renderList(); setSync(); requestAnimationFrame((
       // on ne marque comme fait que si tous les locaux R+1 concernés ont bien la valeur (sinon nouvelle tentative au prochain chargement)
       const ok = ROOMS.filter(r => r.niv === 1).every(r => { const v = vals(r); return [[0, 1], [1, 1], [2, 1], [3, 1], [14, 0.9]].every(([k, t]) => v[k] === "NA" || v[k] === t); });
       if (ok) localStorage.setItem(MIG, new Date().toISOString());
+      renderAll();
+    }
+  }
+  // Mise à jour unique du R+1 : détection incendie (SSI) à 100 %, sans cocher la mise en service (MES inchangée).
+  const MIG2 = "mig-r1-ssi100-v1";
+  if (canWrite && !localStorage.getItem(MIG2)) {
+    await new Promise(r => setTimeout(r, 4000));
+    if (Object.keys(P).length) {
+      await all100(9, "Incendie (SSI)", 100, true);
+      if (ROOMS.filter(r => r.niv === 1).every(r => { const x = vals(r)[9]; return x === "NA" || x === 1; })) localStorage.setItem(MIG2, new Date().toISOString());
       renderAll();
     }
   }
