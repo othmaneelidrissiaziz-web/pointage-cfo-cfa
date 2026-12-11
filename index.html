@@ -252,7 +252,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
       <div class="seg" id="pniv"><button data-n="3" aria-pressed="false">SS1</button><button data-n="4" aria-pressed="false">RDC</button><button data-n="1" aria-pressed="true">R+1</button><button data-n="2" aria-pressed="false">R+2</button></div>
       <div class="seg" id="pzon" hidden><button data-z="0" aria-pressed="true">Nord</button><button data-z="1" aria-pressed="false">Sud</button></div>
       <form class="jump" id="pjump"><input id="pjn" type="number" min="1" max="2129" inputmode="numeric" placeholder="Aller au N°" aria-label="Aller au N° sur le plan"><button type="submit">OK</button></form>
-      <div class="legend"><span><i style="background:#8A96A3"></i>Non pointé</span><span><i style="background:#C62828"></i>&lt; 50 %</span><span><i style="background:#EF8F00"></i>50 – 99 %</span><span><i style="background:#2E7D32"></i>Terminé</span></div>
+      <div class="legend"><span><i style="background:#8A96A3"></i>Non pointé / tout N/A</span><span><i style="background:#C62828"></i>&lt; 50 %</span><span><i style="background:#EF8F00"></i>50 – 99 %</span><span><i style="background:#2E7D32"></i>Terminé</span></div>
     </div>
     <div class="planwrap far" id="pw">
       <div class="plancv" id="pcv"><img id="pimg" alt="Plan du niveau"><div id="pmk"></div></div>
@@ -924,7 +924,7 @@ $("#xq").onclick = async () => {
 // ---------- plan interactif ----------
 let planNiv = 1, planZ = 0, pz = {s: 1, x: 0, y: 0}, planLoaded = {}, curMark = null;
 const pw = $("#pw"), pcv = $("#pcv"), pimg = $("#pimg"), pmk = $("#pmk");
-function stateOf(r) { const c = calc(vals(r)); if (!P[r.code]) return 0; if (c.g >= 1) return 3; return c.g >= .5 ? 2 : 1; }
+function stateOf(r) { const c = calc(vals(r)); if (!P[r.code] || c.g === "") return 0; /* tous systèmes N/A : gris */ if (c.g >= 1) return 3; return c.g >= .5 ? 2 : 1; }
 function renderMarks() {
   const k = planKey(); const list = ROOMS.filter(r => r.pk === k && r.p);
   pmk.innerHTML = list.map(r => `<button class="mk s${stateOf(r)}${curMark === r.code ? " cur" : ""}" data-code="${esc(r.code)}" style="left:${r.p[0]}px;top:${r.p[1]}px" title="N° ${r.n} · ${esc(r.code)} · ${esc(r.nom)}">${r.n}</button>`).join("");
