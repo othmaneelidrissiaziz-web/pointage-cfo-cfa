@@ -1,6 +1,6 @@
 // Fonctionnement hors connexion : l'application, le modèle Excel, les plans et les bibliothèques restent sur le téléphone.
-const V = "pointage-2390250574";
-const PRECACHE = ["./", "./index.html", "./fb.js", "./firebase-config.js", "./modele_classeur_2f.b64.txt", "./seed_pointages.json", "./manifest.webmanifest",
+const V = "pointage-2390250575";
+const PRECACHE = ["./", "./index.html", "./fb.js", "./firebase-config.js", "./modele_classeur_v3.b64.txt", "./seed_pointages.json", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./plans/plan_R1.jpg", "./plans/plan_R2.jpg", "./plans/plan_SS1.jpg", "./plans/plan_RDC.jpg"];
 const HOSTS = ["www.gstatic.com", "cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
