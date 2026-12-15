@@ -1,6 +1,6 @@
 // Fonctionnement hors connexion : l'application, le modèle Excel, les plans et les bibliothèques restent sur le téléphone.
-const V = "pointage-2390250573";
-const PRECACHE = ["./", "./index.html", "./fb.js", "./firebase-config.js", "./modele_classeur.b64.txt", "./seed_pointages.json", "./manifest.webmanifest",
+const V = "pointage-2390250574";
+const PRECACHE = ["./", "./index.html", "./fb.js", "./firebase-config.js", "./modele_classeur_2f.b64.txt", "./seed_pointages.json", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./plans/plan_R1.jpg", "./plans/plan_R2.jpg", "./plans/plan_SS1.jpg", "./plans/plan_RDC.jpg"];
 const HOSTS = ["www.gstatic.com", "cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
@@ -20,6 +20,14 @@ self.addEventListener("fetch", e => {
   if (!same && !lib) return;                                  // Firebase (base, connexion) : jamais mis en cache
   if (same && u.pathname.endsWith("seed_pointages.json")) return;
   const page = same && (r.mode === "navigate" || u.pathname.endsWith("/") || u.pathname.endsWith("/index.html"));
+  const tpl = same && /modele_classeur.*\.b64\.txt$/.test(u.pathname);
+  if (tpl) {                                                  // modèle Excel : toujours la version du serveur si possible
+    e.respondWith(caches.open(V).then(async c => {
+      try { const res = await fetch(r, { cache: "no-store" }); if (res && res.ok) { c.put(r, res.clone()); return res; } } catch (err) {}
+      return (await c.match(r, { ignoreSearch: true })) || Response.error();
+    }));
+    return;
+  }
   if (page) {
     e.respondWith(caches.open(V).then(async c => {
       try {

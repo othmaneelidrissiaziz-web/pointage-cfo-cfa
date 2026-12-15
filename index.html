@@ -325,9 +325,9 @@ const st = {niv: 0, zon: "", svc: "", q: "", s: "all", lim: 80, view: "plan", rs
 const PAGE = 100;
 let cur = null;  // fiche ouverte : {code, v[], note, dirty}
 let pendRes = [], TPL = null;
-const TPL_URL = "modele_classeur.b64.txt";
+const TPL_URL = "modele_classeur_2f.b64.txt"; // nouveau nom à chaque changement du modèle (évite l'ancien fichier gardé sur le téléphone)
 function b64ToBuf(t) { const bin = atob(t.replace(/\s+/g, "")); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
-function loadTpl() { if (TPL) return Promise.resolve(TPL); return fetch(TPL_URL).then(r => { if (!r.ok) throw new Error("modèle " + r.status); return r.text(); }).then(t => (TPL = b64ToBuf(t))); }
+function loadTpl() { if (TPL) return Promise.resolve(TPL); return fetch(TPL_URL, {cache: "no-store"}).then(r => { if (!r.ok) throw new Error("modèle " + r.status); return r.text(); }).then(t => (TPL = b64ToBuf(t))); }
 loadTpl().catch(() => {});
 try { pendRes = JSON.parse(localStorage.getItem("pendRes") || "[]"); } catch(e) { pendRes = []; }
 const isOnline = () => navigator.onLine !== false;
