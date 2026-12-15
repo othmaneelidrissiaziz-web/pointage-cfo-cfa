@@ -269,7 +269,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono
 
   <section id="v-exp" hidden>
     <div class="grid2">
-      <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 09/12/2026 · 19 systèmes (DALI et GTC ajoutés ; Horloge et VDS séparés ; baby tracking, télédistribution, file d'attente) · onglet Mise en service</p><button id="signout" type="button">Se déconnecter</button></div>
+      <div class="card"><h3>Compte</h3><p id="acct">Connexion…</p><p class="meta">Version du 15/12/2026 · 18 systèmes actifs (GTC retirée ; DALI ajouté ; Horloge et VDS séparés ; baby tracking, télédistribution, file d'attente) · onglet Mise en service</p><button id="signout" type="button">Se déconnecter</button></div>
       <div class="card"><h3>Systèmes à 100 % · R+1</h3><p><button class="primary" id="r1xl">Remettre le R+1 selon l'Excel du 10/12 17h21 (DALI gardé)</button> <button class="primary" id="vdsxl">Remettre la VDS selon l'Excel du 10/12 17h21</button></p><p class="meta">Met le système à 100 % pour tous les locaux du R+1 (les locaux N/A sont ignorés). Les autres niveaux ne sont pas modifiés.</p><button class="primary" id="ecl1">Éclairage du R+1 à 100 %</button> <button class="primary" id="pri1">Prises de courant du R+1 à 100 %</button> <button class="primary" id="bae1">BAES du R+1 à 100 %</button> <button class="primary" id="vol1">Volets roulants du R+1 à 100 %</button> <button class="primary" id="ssi1">Incendie (SSI) du R+1 à 100 %</button> <button class="primary" id="acc90">Contrôle d'accès du R+1 à 90 %</button> <p class="meta" id="eclmsg"></p></div>
       <div class="card"><h3>Classeur Excel à jour</h3>
         <p>L'application fabrique ici, dans le navigateur, le classeur RAF CFO/CFA complet (Synthèse, Suivi Room by Room, RAF Quantités, Paramètres) rempli avec tous les pointages de l'équipe. Aucun ordinateur intermédiaire : enregistrez le fichier ou déposez-le dans OneDrive / SharePoint à la place de l'ancien. Les % se recalculent à l'ouverture dans Excel.</p>
@@ -347,14 +347,16 @@ for (const k of Object.keys(pending)) pending[k] = migP(pending[k]);
 
 // N/A par défaut, modifiable local par local (la saisie enregistre l'index du système dans le champ un[]) :
 //  - GTL (4) sur tous les locaux ; - DALI (5) sur le R+1 zone Sud ; - VDS / caméras (8) sur le R+1
-const forced = (r, k) => k === 4 || (k === 5 && r.niv === 1 && r.z === 1);
+// Systèmes retirés de l'application (N/A partout, masqués à la saisie et en mise en service) : GTC
+const GONE = new Set([18]);
+const forced = (r, k) => GONE.has(k) || k === 4 || (k === 5 && r.niv === 1 && r.z === 1);
 const unl = (d, k) => !!d && ((k === 4 && d.gtl) || (d.un || []).includes(k));
 function withUn(body, prev, r, ks) { const u = new Set(prev.un || []); if (prev.gtl) u.add(4); ks.forEach(k => { if (forced(r, k)) u.add(k); }); if (u.size) body.un = [...u]; return body; }
 function base(r) { return SYS.map((_, k) => forced(r, k) || (r.mask >> k) & 1 ? "NA" : 0); }
 function mesOf(code) { const d = P[code]; return SYS.map((_, k) => !!(d && d.mes && d.mes[k])); }
 function mesText(prev, next) { const o = []; for (let k = NC; k < SYS.length; k++) if (!!prev[k] !== !!next[k]) o.push(`MES ${SYS[k]} ${next[k] ? "oui" : "non"}`); return o.join(", "); }
 function isDirty() { return cur.v.some((y, i) => y !== cur.orig[i]) || cur.note !== ((P[cur.code] || {}).note || "") || cur.mes.some((y, i) => y !== cur.origMes[i]); }
-function vals(r) { const d = P[r.code]; const b = base(r); if (!d || !d.v) return b; return b.map((x, k) => forced(r, k) && !unl(d, k) ? "NA" : d.v[k] !== undefined ? d.v[k] : x); }
+function vals(r) { const d = P[r.code]; const b = base(r); if (!d || !d.v) return b; return b.map((x, k) => GONE.has(k) || (forced(r, k) && !unl(d, k)) ? "NA" : d.v[k] !== undefined ? d.v[k] : x); }
 function lot(v, a, b) { let num = 0, den = 0; for (let k = a; k < b; k++) { if (v[k] === "NA") continue; num += v[k] * W[k]; den += W[k]; } return den ? num / den : ""; }
 function calc(v) { const c = lot(v, 0, NC), f = lot(v, NC, SYS.length); const g = c === "" ? f : f === "" ? c : c * SPLIT[0] + f * SPLIT[1]; return {c, f, g}; }
 function openRes(code) { return RES.filter(x => x.code === code && x.statut === "Ouverte").length; }
@@ -395,10 +397,10 @@ function renderTable() {
   const f = filtered(); const pages = Math.max(1, Math.ceil(f.length / PAGE)); st.page = Math.min(st.page, pages - 1);
   const rows = f.slice(st.page * PAGE, st.page * PAGE + PAGE);
   $("#cnt").textContent = f.length + " locaux" + (f.length ? ` · lignes N° ${rows.length ? rows[0].n : ""} à ${rows.length ? rows[rows.length - 1].n : ""}` : "") + " · touchez une cellule d'un système pour la pointer";
-  const head = `<thead><tr><th class="s1">N°</th><th class="s2">Code local</th><th>Niveau</th><th>Zone</th><th>Service</th><th>Désignation</th><th>Typologie</th><th>Surface (m²)</th>${SYS.map((n, k) => `<th class="${k < NC ? "c" : "a"}">${esc(n)}</th>`).join("")}<th>% CFO</th><th>% CFA</th><th>% GLOBAL</th><th>RAF global</th><th>Statut</th><th>Réserves ouvertes</th></tr></thead>`;
+  const head = `<thead><tr><th class="s1">N°</th><th class="s2">Code local</th><th>Niveau</th><th>Zone</th><th>Service</th><th>Désignation</th><th>Typologie</th><th>Surface (m²)</th>${SYS.map((n, k) => GONE.has(k) ? "" : `<th class="${k < NC ? "c" : "a"}">${esc(n)}</th>`).join("")}<th>% CFO</th><th>% CFA</th><th>% GLOBAL</th><th>RAF global</th><th>Statut</th><th>Réserves ouvertes</th></tr></thead>`;
   const body = rows.map(r => { const v = vals(r), c = calc(v), [sl, sc] = statut(r, c), nr = openRes(r.code);
     return `<tr data-code="${esc(r.code)}" class="${st.hit === r.n ? "hit" : ""}${rows.indexOf(r) > 0 && (rows[rows.indexOf(r) - 1].niv !== r.niv || rows[rows.indexOf(r) - 1].z !== r.z) ? " blk" : ""}"><td class="s1">${r.n}</td><td class="s2 code" data-open="${esc(r.code)}">${esc(r.code)}</td><td>${NL[r.niv]}</td><td>${ztag(r)}</td><td>${esc(D.svc[r.svc])}</td><td class="nm" title="${esc(r.nom)}">${esc(r.nom)}</td><td>${esc(D.typ[r.typ])}</td><td class="num">${String(r.surf).replace(".", ",")}</td>
-    ${v.map((x, k) => `<td class="v${x === "NA" ? " na" : ""}" data-k="${k}" style="${x === "NA" ? "" : `background:${shade(x)}`}">${cellv(x)}</td>`).join("")}
+    ${v.map((x, k) => GONE.has(k) ? "" : `<td class="v${x === "NA" ? " na" : ""}" data-k="${k}" style="${x === "NA" ? "" : `background:${shade(x)}`}">${cellv(x)}</td>`).join("")}
     <td class="num">${pc(c.c)}</td><td class="num">${pc(c.f)}</td><td class="num"><b>${pc(c.g)}</b></td><td class="num">${c.g === "" ? "" : pc(1 - c.g)}</td><td>${sl ? `<span class="st ${sc}">${sl}</span>` : ""}</td><td class="num">${nr || 0}</td></tr>`; }).join("");
   $("#xl").innerHTML = rows.length ? `<table>${head}<tbody>${body}</tbody></table>` : '<div class="empty">Aucun local ne correspond à ces filtres.</div>';
   $("#pager").innerHTML = pages > 1 ? `<button id="pp" ${st.page ? "" : "disabled"}>◀ Lignes précédentes</button><span class="meta">Page ${st.page + 1} / ${pages}</span><button id="pn" ${st.page < pages - 1 ? "" : "disabled"}>Lignes suivantes ▶</button>` : "";
@@ -487,12 +489,13 @@ function closeRoom() {
   renderAll();
 }
 function sysRow(k) {
+  if (GONE.has(k)) return "";
   const v = cur.v[k], ch = v !== cur.orig[k];
   return `<div class="sys${ch ? " changed" : ""}"><div class="n">${esc(SYS[k])}<em>poids ${Math.round(W[k] * 100)} %</em></div>
    <div class="opts" role="group" aria-label="${esc(SYS[k])}">${VALS.map(x => `<button data-k="${k}" data-x="${x}" class="${x === "NA" ? "na" : ""}" aria-pressed="${x === v}" ${canWrite ? "" : "disabled"}>${x === "NA" ? "N/A" : Math.round(x * 100)}</button>`).join("")}</div></div>`;
 }
 function mesRow(k) {
-  if (k < NC) return "";
+  if (k < NC || GONE.has(k)) return "";
   if (cur.v[k] === "NA") return `<label class="mes na"><input type="checkbox" disabled ${cur.mes[k] ? "checked" : ""}> Mise en service (MES) · système non concerné (N/A)</label>`;
   return `<label class="mes"><input type="checkbox" data-mes="${k}" ${cur.mes[k] ? "checked" : ""} ${canWrite ? "" : "disabled"}> Mise en service (MES)</label>`;
 }
@@ -515,7 +518,7 @@ function renderSheet() {
     ${rs.length ? rs.map(resCard).join("") : '<p class="meta">Aucune réserve sur ce local.</p>'}
     ${canWrite ? `<details class="card" style="margin-top:8px"><summary style="font-weight:600;cursor:pointer">Ajouter une réserve</summary>
       <form class="rform" id="rf">
-        <div class="row"><select id="rsys" aria-label="Système">${SYS.map((s, k) => `<option value="${k}">${k < NC ? "CFO" : "CFA"} · ${esc(s)}</option>`).join("")}</select>
+        <div class="row"><select id="rsys" aria-label="Système">${SYS.map((s, k) => GONE.has(k) ? "" : `<option value="${k}">${k < NC ? "CFO" : "CFA"} · ${esc(s)}</option>`).join("")}</select>
         <select id="rprio" aria-label="Priorité"><option>P1 – Bloquante</option><option selected>P2 – Majeure</option><option>P3 – Mineure</option></select></div>
         <textarea id="rdesc" required placeholder="Description (ex. PC 16A tête de lit non fixée)"></textarea>
         <div class="row"><input id="rresp" type="text" placeholder="Responsable / entreprise">
@@ -712,7 +715,7 @@ function renderProg() {
 
 // ---------- mise en service des systèmes CFA, par zone Nord / Sud ----------
 function renderMS() {
-  const CFA = SYS.slice(NC).map((_, i) => i + NC);
+  const CFA = SYS.slice(NC).map((_, i) => i + NC).filter(k => !GONE.has(k));
   const agg = SYS.map(() => [0, 1].map(() => ({n: 0, done: 0, wip: 0, nd: 0, sum: 0})));
   ROOMS.forEach(r => { const v = vals(r), m = mesOf(r.code);
     CFA.forEach(k => { if (v[k] === "NA") return; const a = agg[k][r.z];
@@ -820,7 +823,7 @@ const xrow = (i, cells) => `<row r="${i}">${cells.join("")}</row>`;
 const XNS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 async function buildMESxlsx() {
   if (typeof JSZip === "undefined") throw new Error("Bibliothèque ZIP non chargée");
-  const CFA = SYS.slice(NC).map((_, i) => i + NC);
+  const CFA = SYS.slice(NC).map((_, i) => i + NC).filter(k => !GONE.has(k));
   const last = ROOMS.length + 1;
   const rng = c => `'MES par local'!$${c}$2:$${c}$${last}`;
   const zoneR = rng("D");
